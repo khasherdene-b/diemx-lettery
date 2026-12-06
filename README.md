@@ -1,6 +1,6 @@
-# Letterly — Сэтгэлийн захиа (V3)
+# Letterly — Сэтгэлийн захиа
 
-2026 оны дурсамж, талархал, урам зориг, хайрын захиаг бичиж, шифрлэсэн холбоосоор бусдад илгээх Монгол хэлтэй веб.
+2026 оны дурсамж, талархал, урам зориг, хайрын захиаг бичиж, шифрлэсэн холбоосоор бусдад илгээх боломжтой веб.
 
 ## Ажиллуулах
 
@@ -40,4 +40,5 @@ Next.js 16 App Router, React 19, Tailwind CSS 4, PostCSS, Motion, Lucide, shadcn
 ## Баталгаажуулалт
 
 Node.js unit test 9/9 амжилттай. JSX/JS синтаксийг TypeScript parser-аар шалгасан. Энэ орчин npm registry-д холбогдох боломжгүй тул dependency installation, Tailwind compilation, Next.js production build, browser rendering шалгагдаагүй. Deploy хийгээгүй.
+
 # diemx-lettery
