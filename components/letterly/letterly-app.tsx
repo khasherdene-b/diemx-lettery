@@ -1,0 +1,321 @@
+"use client";
+
+import { AnimatePresence, MotionConfig, motion, useAnimate } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Editor, type ShareResult } from "@/components/letterly/editor";
+import { Hero, SiteFooter, SiteHeader } from "@/components/letterly/landing";
+import { LetterReader } from "@/components/letterly/letter-reader";
+import { Logo } from "@/components/letterly/logo";
+import { ShareDialog } from "@/components/letterly/share-dialog";
+import { Snowfall } from "@/components/letterly/snowfall";
+import { chunky } from "@/components/letterly/styles";
+import { cn } from "@/lib/utils";
+import { UnlockScreen } from "@/components/letterly/unlock-screen";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  decodeLetter,
+  initialLetter,
+  normalizeLetter,
+  parseSealed,
+  templates,
+  type Letter,
+  type Template,
+  type TextField,
+} from "@/lib/letter";
+
+type Route =
+  | { kind: "loading" }
+  | { kind: "compose" }
+  | { kind: "letter"; letter: Letter }
+  | { kind: "sealed"; token: string }
+  | { kind: "invalid" };
+
+const DRAFT_KEY = "letterly-draft-v2";
+const LEGACY_DRAFT_KEY = "letterly-draft-v1";
+
+type Follow = { step: number; at: number } | null;
+
+/** Which reader page shows each field, so the preview follows the cursor. */
+const fieldStep: Record<TextField, number> = { to: 0, from: 0, title: 1, message: 2, wish: 3 };
+
+const demoLetter: Letter = {
+  to: "Найз минь",
+  from: "diemx-lettery",
+  theme: "pine",
+  title: templates[1].title,
+  message: templates[1].message,
+  wish: templates[1].wish,
+};
+
+function routeFromHash(hash: string): Route {
+  if (hash.startsWith("#sealed=")) {
+    try {
+      const token = hash.slice(8);
+      parseSealed(token);
+      return { kind: "sealed", token };
+    } catch {
+      return { kind: "invalid" };
+    }
+  }
+  if (hash.startsWith("#letter=")) {
+    try {
+      return { kind: "letter", letter: decodeLetter(hash.slice(8)) };
+    } catch {
+      return { kind: "invalid" };
+    }
+  }
+  return { kind: "compose" };
+}
+
+const sameText = (a: Letter, b: Letter) =>
+  a.to === b.to && a.from === b.from && a.title === b.title && a.message === b.message && a.wish === b.wish;
+
+export function LetterlyApp() {
+  const [route, setRoute] = useState<Route>({ kind: "loading" });
+  const [letter, setLetter] = useState<Letter>(initialLetter);
+  const [selectedTemplate, setSelectedTemplate] = useState<string | null>(templates[0].id);
+  const [saveDraft, setSaveDraft] = useState(false);
+  const [storageOK, setStorageOK] = useState(true);
+  const [follow, setFollow] = useState<Follow>(null);
+  const [preview, setPreview] = useState<Letter | null>(null);
+  const [share, setShare] = useState<ShareResult | null>(null);
+  const [savedPoint, setSavedPoint] = useState<Letter>(initialLetter);
+  const loaded = useRef(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY) ?? localStorage.getItem(LEGACY_DRAFT_KEY);
+      if (saved) {
+        const draft = normalizeLetter(JSON.parse(saved));
+        setLetter(draft);
+        setSavedPoint(draft);
+        setSelectedTemplate(null);
+        setSaveDraft(true);
+      }
+    } catch {
+      setStorageOK(false);
+    }
+    const sync = () => setRoute(routeFromHash(window.location.hash));
+    sync();
+    loaded.current = true;
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+
+  // Persist (or clear) the draft only while composing.
+  useEffect(() => {
+    if (!loaded.current || route.kind !== "compose") return;
+    try {
+      if (saveDraft) localStorage.setItem(DRAFT_KEY, JSON.stringify(letter));
+      else localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(LEGACY_DRAFT_KEY);
+    } catch {
+      setStorageOK(false);
+    }
+  }, [letter, saveDraft, route.kind]);
+
+  // Warn before leaving with writing that is neither saved nor sent.
+  const unsaved = route.kind === "compose" && !saveDraft && !sameText(letter, savedPoint);
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
+
+  const update = useCallback((patch: Partial<Letter>) => {
+    setLetter((old) => ({ ...old, ...patch }));
+    if ("title" in patch || "message" in patch || "wish" in patch) setSelectedTemplate(null);
+  }, []);
+
+  const applyTemplate = (t: Template) => {
+    if (t.id === selectedTemplate) return;
+    const before = letter;
+    const wasCustom = selectedTemplate === null;
+    setLetter((old) => ({ ...old, title: t.title, message: t.message, wish: t.wish }));
+    setSelectedTemplate(t.id);
+    if (wasCustom)
+      toast(`“${t.name}” загварыг ашиглалаа`, {
+        description: "Таны бичсэн текст солигдсон.",
+        action: {
+          label: "Буцаах",
+          onClick: () => {
+            setLetter((old) => ({ ...old, title: before.title, message: before.message, wish: before.wish }));
+            setSelectedTemplate(null);
+          },
+        },
+      });
+  };
+
+  const create = () => {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setRoute({ kind: "compose" });
+    window.scrollTo({ top: 0 });
+  };
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={route.kind}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25 }}
+        >
+          {route.kind === "loading" && <Loading />}
+
+          {route.kind === "invalid" && <Invalid onCreate={create} />}
+
+          {route.kind === "sealed" && (
+            <UnlockScreen
+              token={route.token}
+              onCreate={create}
+              onUnlock={(opened) => {
+                // Ignore if the reader navigated away while it was opening.
+                if (window.location.hash === "#sealed=" + route.token) setRoute({ kind: "letter", letter: opened });
+              }}
+            />
+          )}
+
+          {route.kind === "letter" && <Recipient letter={route.letter} onCreate={create} />}
+
+          {route.kind === "compose" && (
+            <div className="relative">
+              <SiteHeader />
+              <main>
+                <Hero onDemo={() => setPreview(demoLetter)} />
+                <section id="editor" aria-labelledby="editor-title" className="mx-auto max-w-6xl scroll-mt-4 px-5 pt-10 pb-16 sm:pt-14 sm:pb-20">
+                  <div className="mb-10 max-w-2xl">
+                    <h2 id="editor-title" className="font-display text-[30px] leading-tight font-semibold sm:text-[36px]">
+                      Захиагаа бичье
+                    </h2>
+                    <p className="mt-3 text-lg leading-relaxed text-muted-foreground">
+                      Захиа таны хөтөч дээр шифрлэгдээд зөвхөн холбоос дотор хадгалагдана. Бид түүнийг харахгүй.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+                    <Editor
+                      letter={letter}
+                      onChange={update}
+                      selectedTemplate={selectedTemplate}
+                      onTemplate={applyTemplate}
+                      saveDraft={saveDraft}
+                      onSaveDraftChange={setSaveDraft}
+                      storageOK={storageOK}
+                      onPreview={() => setPreview(letter)}
+                      onFieldFocus={(name) => setFollow({ step: fieldStep[name], at: Date.now() })}
+                      onShared={(result) => {
+                        setShare(result);
+                        setSavedPoint(letter);
+                      }}
+                    />
+                    <aside aria-label="Урьдчилсан харагдац" className="hidden lg:sticky lg:top-6 lg:block">
+                      <p className="mb-3 text-[15px] font-medium">Хүлээн авагч ингэж харна</p>
+                      <PreviewFrame letter={letter} follow={follow} />
+                      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                        Товчлуур дарж эсвэл хажуу тийш чирж хуудсыг эргүүлнэ.
+                      </p>
+                    </aside>
+                  </div>
+                </section>
+              </main>
+              <SiteFooter />
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
+
+      <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
+        <DialogContent
+          showCloseButton={false}
+          className="max-h-[96dvh] overflow-y-auto overscroll-contain border-0 bg-transparent p-0 shadow-none sm:max-w-md"
+        >
+          <DialogTitle className="sr-only">Урьдчилсан харагдац</DialogTitle>
+          {preview && <LetterReader letter={preview} variant="full" keyboard onClose={() => setPreview(null)} />}
+        </DialogContent>
+      </Dialog>
+
+      <ShareDialog
+        open={!!share}
+        onOpenChange={(open) => !open && setShare(null)}
+        url={share?.url ?? ""}
+        isProtected={share?.isProtected ?? true}
+        recipient={letter.to}
+        themeId={letter.theme}
+      />
+    </MotionConfig>
+  );
+}
+
+/** Live preview in a phone-like bezel; it gives a little shake when the theme changes. */
+function PreviewFrame({ letter, follow }: { letter: Letter; follow: Follow }) {
+  const [scope, animate] = useAnimate();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    animate(scope.current, { rotate: [0, -2.5, 1.5, 0], scale: [1, 0.98, 1.01, 1] }, { duration: 0.5 });
+  }, [letter.theme, animate, scope]);
+  return (
+    <div ref={scope} className="rounded-[28px] bg-night-deep p-1.5 shadow-[0_30px_60px_-30px_rgb(15_19_48/0.6)]">
+      <LetterReader letter={letter} follow={follow} />
+    </div>
+  );
+}
+
+function Recipient({ letter, onCreate }: { letter: Letter; onCreate: () => void }) {
+  return (
+    <main
+      data-letter-theme={letter.theme}
+      className="relative flex min-h-dvh flex-col items-center px-3 pt-4 pb-8 sm:px-4"
+      style={{ background: "var(--lt-from)", color: "var(--lt-fg)" }}
+    >
+      <Snowfall fixed color={letter.theme === "snow" ? "47,95,191" : "255,255,255"} density={0.8} />
+      <div className="relative mb-4 flex w-full max-w-md items-center px-1">
+        <Logo className="text-[15px]" />
+      </div>
+      <div className="relative w-full max-w-md shadow-[0_40px_80px_-30px_rgb(0_0_0/0.7)]">
+        <LetterReader letter={letter} variant="full" keyboard onCreate={onCreate} />
+      </div>
+      <p className="relative mt-6 max-w-sm text-center font-serif text-base italic opacity-80">
+        Зарим үгийг зурвасаар биш, захиагаар хэлмээр санагддаг.
+      </p>
+    </main>
+  );
+}
+
+function Loading() {
+  return (
+    <main className="grid min-h-dvh place-items-center bg-night text-white">
+      <div className="text-center">
+        <Logo />
+        <p className="mt-3 text-[15px] text-night-fg">Ачаалж байна…</p>
+      </div>
+    </main>
+  );
+}
+
+function Invalid({ onCreate }: { onCreate: () => void }) {
+  return (
+    <main className="flex min-h-dvh flex-col bg-night text-white">
+      <header className="mx-auto flex h-16 w-full max-w-5xl items-center px-5">
+        <Logo />
+      </header>
+      <div className="mx-auto flex max-w-md flex-1 flex-col justify-center px-5 pb-24">
+        <h1 className="font-display text-[28px] leading-tight font-semibold">Захиа нээгдсэнгүй</h1>
+        <p className="mt-4 text-base leading-relaxed text-night-fg">
+          Холбоос бүрэн хуулагдаагүй эсвэл гэмтсэн байна. Илгээгчээс холбоосыг дахин авч, бүтнээр нь хуулж нээнэ үү.
+        </p>
+        <Button onClick={onCreate} size="lg" className={cn(chunky, "mt-8 h-12 self-start px-7 text-base font-semibold hover:bg-[#ff9d3a]")}>
+          Өөрөө захиа бичих
+        </Button>
+      </div>
+    </main>
+  );
+}

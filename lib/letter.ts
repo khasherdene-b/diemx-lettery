@@ -1,0 +1,233 @@
+import { resolveThemeId, type ThemeId } from "./themes";
+
+export const YEAR = 2026;
+export const NEXT_YEAR = YEAR + 1;
+
+export interface Letter {
+  to: string;
+  from: string;
+  theme: ThemeId;
+  title: string;
+  message: string;
+  wish: string;
+}
+
+export type TextField = Exclude<keyof Letter, "theme">;
+
+export interface Template {
+  id: string;
+  name: string;
+  title: string;
+  message: string;
+  wish: string;
+}
+
+export const templates: Template[] = [
+  {
+    id: "gratitude",
+    name: "Талархал",
+    title: "Энэ жилийг минь гэрэлтүүлсэнд баярлалаа.",
+    message:
+      `Миний ${YEAR} оны нэгэн хэсэг болсонд баярлалаа. Хамт инээж, ярилцаж, заримдаа зүгээр л дэргэд минь байсан тэр өчүүхэн мөчүүд надад үнэхээр үнэ цэнэтэй байлаа.\n\nЧи хэн нэгний амьдралд ямар их утга учир өгдгөө хэзээ ч бүү мартаарай.`,
+    wish: `${NEXT_YEAR} онд бусдад харамгүй өгдөг тэр сайхан сэтгэл чинь өөрт чинь буцаж ирэх болтугай.`,
+  },
+  {
+    id: "newyear",
+    name: "Шинэ оны мэнд",
+    title: "Шинэ он, шинэ эхлэл!",
+    message:
+      `${YEAR} оныг чамтай хамт үдэж байгаадаа баяртай байна. Энэ жил бидэнд олон сургамж, инээд хөөр, сайхан мөчийг бэлэглэлээ.\n\nОдоо шинэ хуудсаа хамтдаа нээе.`,
+    wish: "Шинэ онд эрүүл энх, аз жаргалтай байж, хүссэн бүхэн чинь биелэх болтугай!",
+  },
+  {
+    id: "encourage",
+    name: "Урам зориг",
+    title: "Чи ямар хол ирснээ эргээд хараарай.",
+    message:
+      "Энэ жил үргэлж амар байгаагүйг би мэднэ. Гэсэн ч чи хэцүү өдрүүдэд ч бууж өгөлгүй урагшилсаар ирсэн.\n\nХийсэн алхам бүрээ, хичнээн жижиг ч бай, үнэлж сураарай. Би чамаар бахархаж байна.",
+    wish: "Ирэх жил сэтгэлд чинь амар амгалан, замд чинь олон сайхан боломж тохиох болтугай.",
+  },
+  {
+    id: "love",
+    name: "Хайр",
+    title: "Энэ жилийн хамгийн сайхан зүйл бол чи.",
+    message:
+      "Энэ жилийн хамгийн нандин дурсамжуудын минь ихэнх нь чамтай холбоотой. Чамтай хамт байхад жирийн өдөр ч онцгой санагддаг.\n\nБидний зам огтлолцсонд талархаж байна. Цаашид ч хамтдаа олон сайхан дурсамж бүтээе.",
+    wish: "Ирэх жил хамтдаа илүү олон нандин мөч бүтээе.",
+  },
+  {
+    id: "reflection",
+    name: "Оны дурсамж",
+    title: "Дурсамж дүүрэн нэгэн жил.",
+    message:
+      `${YEAR} он гэнэтийн мөчүүд, сургамж, шинэ эхлэлээр дүүрэн байлаа. Энэ бүхний дунд чи миний амьдралын нэг хэсэг байсанд баяртай байна.\n\nЭнэ жилийг дурсах үнэ цэнэтэй болгосонд баярлалаа.`,
+    wish: "Шинэ он чинь шинэ эхлэл, зориг хүч, сайхан дурсамжаар дүүрэн байх болтугай.",
+  },
+];
+
+export const initialLetter: Letter = {
+  to: "",
+  from: "",
+  theme: "midnight",
+  title: templates[0].title,
+  message: templates[0].message,
+  wish: templates[0].wish,
+};
+
+export const limits: Record<TextField, number> = {
+  to: 60,
+  from: 60,
+  title: 150,
+  message: 5000,
+  wish: 500,
+};
+
+export function normalizeLetter(input: unknown): Letter {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw new Error("Invalid letter");
+  const source = input as Record<string, unknown>;
+  const result = {} as Letter;
+  for (const [key, max] of Object.entries(limits) as [TextField, number][]) {
+    const value = source[key];
+    if (typeof value !== "string") throw new Error("Invalid letter field");
+    result[key] = value.slice(0, max);
+  }
+  result.theme = resolveThemeId(source.theme);
+  return result;
+}
+
+const toBase64Url = (bytes: Uint8Array) =>
+  btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+/* ── V1: unprotected link (encoded, not encrypted) ─────────────────────── */
+
+export function encodeLetter(letter: Letter): string {
+  return toBase64Url(
+    new TextEncoder().encode(JSON.stringify({ v: 1, ...normalizeLetter(letter) })),
+  );
+}
+
+export function decodeLetter(token: string): Letter {
+  if (typeof token !== "string" || token.length > 12000 || !/^[\w-]+$/.test(token))
+    throw new Error("Invalid link");
+  const raw = atob(token.replace(/-/g, "+").replace(/_/g, "/"));
+  const data = JSON.parse(
+    new TextDecoder("utf-8", { fatal: true }).decode(
+      Uint8Array.from(raw, (c) => c.charCodeAt(0)),
+    ),
+  );
+  if (data?.v !== 1) throw new Error("Unsupported letter version");
+  return normalizeLetter(data);
+}
+
+export function makeShareUrl(location: string, letter: Letter): string {
+  const url = new URL(location);
+  url.search = "";
+  url.hash = "letter=" + encodeLetter(letter);
+  return url.href;
+}
+
+/* ── V2: password-sealed link. Fixed, versioned KDF params; salt & IV public. ── */
+
+export const iterations = 600_000;
+const aad = new TextEncoder().encode("letterly:sealed:v2");
+
+function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
+  if (
+    typeof value !== "string" ||
+    !value.length ||
+    value.length > 16000 ||
+    !/^[A-Za-z0-9_-]+$/.test(value)
+  )
+    throw new Error("Invalid sealed letter");
+  const bytes = Uint8Array.from(
+    atob(value.replace(/-/g, "+").replace(/_/g, "/")),
+    (c) => c.charCodeAt(0),
+  );
+  if (toBase64Url(bytes) !== value) throw new Error("Invalid encoding");
+  return bytes;
+}
+
+function webCrypto(): Crypto {
+  if (!globalThis.crypto?.subtle)
+    throw new Error("Encryption requires HTTPS or localhost.");
+  return globalThis.crypto;
+}
+
+async function deriveKey(
+  password: string,
+  salt: Uint8Array<ArrayBuffer>,
+  usage: KeyUsage,
+): Promise<CryptoKey> {
+  if (typeof password !== "string" || !password.length || password.length > 256)
+    throw new Error("Invalid password");
+  const subtle = webCrypto().subtle;
+  const material = await subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveKey"],
+  );
+  return subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    [usage],
+  );
+}
+
+export function parseSealed(token: string) {
+  if (typeof token !== "string" || token.length > 16000)
+    throw new Error("Invalid sealed letter");
+  const parts = token.split(".");
+  if (parts.length !== 4 || parts[0] !== "2") throw new Error("Unsupported sealed letter");
+  const [salt, iv, ciphertext] = parts.slice(1).map(fromBase64Url);
+  if (salt.length !== 16 || iv.length !== 12 || ciphertext.length < 17 || ciphertext.length > 10000)
+    throw new Error("Invalid sealed letter");
+  return { salt, iv, ciphertext };
+}
+
+export const MIN_PASSWORD = 12;
+
+export async function sealLetter(letter: Letter, password: string): Promise<string> {
+  if (typeof password !== "string" || password.length < MIN_PASSWORD || password.length > 256)
+    throw new Error(`Use a passphrase of at least ${MIN_PASSWORD} characters.`);
+  const crypto = webCrypto();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt, "encrypt");
+  const plain = new TextEncoder().encode(JSON.stringify(normalizeLetter(letter)));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: aad, tagLength: 128 },
+    key,
+    plain,
+  );
+  return ["2", toBase64Url(salt), toBase64Url(iv), toBase64Url(new Uint8Array(encrypted))].join(".");
+}
+
+export async function openSealed(token: string, password: string): Promise<Letter> {
+  const { salt, iv, ciphertext } = parseSealed(token);
+  const key = await deriveKey(password, salt, "decrypt");
+  const plain = await webCrypto().subtle.decrypt(
+    { name: "AES-GCM", iv, additionalData: aad, tagLength: 128 },
+    key,
+    ciphertext,
+  );
+  return normalizeLetter(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plain)));
+}
+
+export async function makeSealedUrl(
+  location: string,
+  letter: Letter,
+  password: string,
+): Promise<string> {
+  const url = new URL(location);
+  url.search = "";
+  url.hash = "sealed=" + (await sealLetter(letter, password));
+  return url.href;
+}

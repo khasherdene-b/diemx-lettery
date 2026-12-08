@@ -1,33 +1,78 @@
-# Letterly — Сэтгэлийн захиа
+# diemx-lettery — Шинэ жилийн захиа
 
-2026 оны дурсамж, талархал, урам зориг, хайрын захиаг бичиж, шифрлэсэн холбоосоор бусдад илгээх боломжтой веб.
+Талархал, хайр, ерөөлөө шинэ жилийн захиа болгоод нууц үгээр шифрлэсэн ганц холбоосоор илгээх веб.
 
 ## Ажиллуулах
 
-Node.js 20.9 буюу түүнээс дээш хувилбар шаардлагатай.
+Node.js 20.9+ болон pnpm 9 шаардлагатай.
 
 ```bash
-npm install
-npm run dev
-npm test
-npm run build
+pnpm install
+pnpm dev          # http://localhost:3000
+pnpm test         # vitest — шифрлэлт, холбоосын тестүүд
+pnpm typecheck
+pnpm build
 ```
 
-http://localhost:3000 хаягаар нээнэ. Бусдад илгээхийн өмнө HTTPS домэйнд байршуулна.
+Бусдад илгээхийн өмнө HTTPS домэйнд байршуулна (Web Crypto зөвхөн HTTPS/localhost дээр ажиллана).
 
 ## Stack
 
-Next.js 16 App Router, React 19, Tailwind CSS 4, PostCSS, Motion, Lucide, shadcn/ui-ийн бүтэцтэй локал Button/Input/Textarea, Radix Slot, CVA, clsx, tailwind-merge. `components.json` болон `@/` alias тохируулсан.
+Next.js 16 (App Router, Turbopack), React 19, TypeScript 7, Tailwind CSS 4, shadcn/ui (Button, Input, Textarea, Label, Switch, Checkbox, Dialog, Sonner), Motion, Lucide, canvas-confetti.
 
-## UI компонентын эх сурвалж ба хэрэгжүүлэлт
+## Дизайн
 
-- `components/ui/`: shadcn/ui загварт нийцүүлэн бичсэн локал компонентууд. https://ui.shadcn.com/docs
-- `components/kokonutui/slide-text-button.jsx`: Kokonut UI Slide Text Button-ий санаанд суурилсан локал хэрэгжүүлэлт. https://kokonutui.com/docs/buttons/slide-text-button
-- `components/aceternity/spotlight.jsx`: Aceternity UI Spotlight эффектийг дулаан өнгийн дэвсгэрт тохируулан бие даан хэрэгжүүлсэн. https://ui.aceternity.com/components/spotlight
-- `components/magicui/blur-fade.jsx`: Magic UI Blur Fade эффектийг Motion ашиглан бие даан хэрэгжүүлсэн. https://magicui.design/docs/components/blur-fade
-- `components/community/shine-button.jsx`: 21st.dev-ийн shiny button загваруудаас санаа авч бичсэн компонент. https://21st.dev/community/components/explore/shadcn-button-component-react
+- Сэдэв: шинэ жилийн шөнө — гүн бараан тэнгэрт мандарин, нил ягаан туяа аажуухан хөвнө; захиа өөрөө гол дүр.
+- Өнгө: шөнийн бэх `#0f1330`, цасан цагаан `#f5f6fb`, мандарин `#f28a1e` (ганц тод өнгө), бэх хөх `#141a3a`.
+- Фонт (`next/font`, бүгд cyrillic-ext буюу Ө, Ү үсэгтэй): Onest — гарчиг, Golos Text — бичвэр, Lora + Caveat — зөвхөн захианы цаасан дээр.
+- Онцлох элемент: hero дахь гурван захианы карт — урд талынх нь амьд: гацуур мод өөрөө босож, гэрэл асаж, 3D "2027" эргэж гарна. Курсорын зүг хазайна.
+- Hero гарчгийн эхний үг ("Ээждээ / Найздаа / Хайртдаа…") зөөлөн бүдгэрч ээлжлэн солигдоно.
+- Захиа уншигч: theme бүр өөрийн хөдөлгөөнт дэвсгэртэй (од ба сар, цас, гацуур ой, шампанскийн хөөс, чимэглэл ба конфетти, туйлын туяа), өнгө нь аажуухан шилжинэ. Хуудас 3D-ээр эргэнэ, цаас дэлгэгдэнэ, сүүлийн хуудсанд гацуур мод босож, 3D "2027" гарч салют буудна.
+- V2 интерактив мөчүүд (бүгд хэрэглэгчийн үйлдэлд хариулна):
+  - Дугтуйн лацыг удаан дарахад цагираг дүүрч, лац хугарч нээгдэнэ (гарнаас Enter дарахад шууд нээгдэнэ).
+  - Захиа бичгийн машин шиг үсэг үсгээрээ бичигдэнэ; цаасан дээр дарвал бүтнээрээ гарна.
+  - Ерөөл алтан бүрээсэн доор нуугдана — маажиж нээхэд салют буудна (Enter/Space дарж ч нээж болно).
+  - Захиа бичих үед preview тухайн бичиж буй талбарын хуудас руу өөрөө шилжинэ.
+- Санал болгох нууц үг: 5 англи үг + тоо (жишээ нь `maple-river-...-42`), ойролцоогоор 42 бит.
+- Товчнууд дарахад доошоо суудаг "chunky" pill хэлбэртэй (`components/letterly/styles.ts`).
+- `prefers-reduced-motion` асаалттай үед цас, салют, хөдөлгөөнт дэвсгэр, 3D эргэлт бүгд унтарч, агуулга шууд харагдана.
 
-Эдгээр нь registry-ээс шууд татсан upstream эх код биш. Энэ орчин npm болон UI registry-д холбогдож чадаагүй тул локал хувилбаруудыг ашиглав. Хэрэв албан ёсны registry компонентуудаар солих бол тус бүрийн баримт бичгийн CLI командыг ашиглан тусдаа branch дээр суулгаж, import, props болон CSS-ийг тааруулна. Жишээ: `npx shadcn@latest add @magicui/blur-fade` (registry namespace шаардлагатай байж болно), `npx shadcn@latest add https://kokonutui.com/r/slide-text-button.json`.
+## Бүтэц
+
+```
+app/
+  layout.tsx            фонт, metadata, Toaster
+  page.tsx              <LetterlyApp />
+  globals.css           дизайн токен, 6 захианы theme (--lt-*), keyframes
+components/letterly/
+  letterly-app.tsx      hash routing: compose / #letter= / #sealed= / invalid
+  landing.tsx           header, hero, footer
+  theme-scene.tsx       theme бүрийн хөдөлгөөнт дэвсгэр
+  christmas-tree.tsx    өөрөө босдог гацуур мод (SVG + motion)
+  scratch-reveal.tsx    маажиж нээдэг алтан бүрээс (canvas)
+  editor.tsx            3 алхамт форм, нууц үг үүсгэгч, хүч хэмжигч
+  pickers.tsx           загвар болон theme сонгогч
+  letter-reader.tsx     хүлээн авагчийн 4 хэсэгт story (swipe, ← →, салют)
+  envelope.tsx          3D нээгддэг дугтуй
+  unlock-screen.tsx     нууц үгтэй захиа нээх
+  share-dialog.tsx      холбоос хуулах / хуваалцах
+  snowfall.tsx, countdown.tsx, logo.tsx
+components/ui/          shadcn компонентууд (CLI-аар нэмсэн)
+lib/
+  letter.ts             загварууд, normalize, v1/v2 холбоос, AES-GCM
+  themes.ts             theme жагсаалт + хуучин id-ийн зураглал
+  passphrase.ts         санамсаргүй нууц үг, хүч тооцоолол
+  celebrate.ts          confetti / салют
+```
+
+## Theme нэмэх
+
+1. `lib/themes.ts`-д `id`, нэр, motif, swatch нэмнэ.
+2. `app/globals.css`-д `[data-letter-theme="<id>"]` блок дээр `--lt-*` хувьсагчдыг тодорхойлно.
+
+## Хуучин холбоосууд
+
+v3-ийн `rose`, `sage`, `gold` theme-тэй холбоосууд `crimson`, `pine`, `champagne` болж нээгдэнэ; `midnight` хэвээр. Шифрлэлтийн формат (`#sealed=2.…`) болон `#letter=` өөрчлөгдөөгүй. Хадгалсан ноорог (`letterly-draft-v1/v2`) үргэлжлэн ачаалагдана.
 
 ## Нууцлал
 
@@ -36,9 +81,3 @@ Next.js 16 App Router, React 19, Tailwind CSS 4, PostCSS, Motion, Lucide, shadcn
 Нууц үгийг холбоосоос тусад нь өгнө. Хэрэглэгчийн нууц үгийг зориудаар хадгалахгүй. Database, бүртгэл, серверт захиа хадгалах API байхгүй. Нооргийг хадгалах сонголтыг идэвхжүүлбэл LocalStorage-д шифрлэлгүй хадгална; өмнө хадгалсан V1/V2 нооргийн тохиргоог үргэлжлүүлнэ. V1 болон V2 холбоосууд ажиллана. Хамгаалалтгүй холбоосыг хүсвэл сонгож болно: түүнийг холбоостой хүн бүр уншина.
 
 Холбоос устгах, хугацаа тогтоох, нууц үг сэргээх, уншсан эсэхийг хянах боломжгүй. Сул нууц үгийг offline brute-force аргаар таах эрсдэлтэй. Browser history, чат, clipboard-д холбоос үлдэж болно. Хортой extension, төхөөрөмж эсвэл сайтын код захианы эх текстэд хандах боломжтой. Бие даасан security audit хийгдээгүй.
-
-## Баталгаажуулалт
-
-Node.js unit test 9/9 амжилттай. JSX/JS синтаксийг TypeScript parser-аар шалгасан. Энэ орчин npm registry-д холбогдох боломжгүй тул dependency installation, Tailwind compilation, Next.js production build, browser rendering шалгагдаагүй. Deploy хийгээгүй.
-
-# diemx-lettery
