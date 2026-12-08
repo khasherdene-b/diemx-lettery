@@ -16,10 +16,10 @@ const BRUSH = 22;
 const CLEAR_AT = 0.45;
 
 /**
- * Gold foil over its children, scratched away with a finger or the mouse.
+ * Gold foil over its children, wiped away with a finger or the mouse.
  * Keyboard users press Enter or Space on the foil to reveal at once.
  */
-export function ScratchReveal({ children, label = "Маажиж ерөөлөө нээ", onReveal, className }: ScratchRevealProps) {
+export function ScratchReveal({ children, label = "Арчаад хараарай", onReveal, className }: ScratchRevealProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
@@ -105,7 +105,7 @@ export function ScratchReveal({ children, label = "Маажиж ерөөлөө �
         ref={canvasRef}
         role="button"
         tabIndex={revealed ? -1 : 0}
-        aria-label="Ерөөлийг нээх"
+        aria-label="Хүслийг харуулах"
         aria-hidden={revealed || undefined}
         className="absolute inset-0 size-full cursor-grab touch-none rounded-xl focus-visible:ring-2 focus-visible:ring-current focus-visible:outline-none active:cursor-grabbing"
         initial={false}

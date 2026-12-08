@@ -23,7 +23,7 @@ import { getTheme } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
 const STEPS = 4;
-const stepNames = ["Дугтуй", "Гарчиг", "Захиа", "Ерөөл"];
+const stepNames = ["Дугтуй", "Гарчиг", "Захиа", "Хүсэл"];
 
 interface LetterReaderProps {
   letter: Letter;
@@ -281,17 +281,17 @@ export function LetterReader({
                   {...rise(at(0.5))}
                   className={cn("mb-4 text-[13px] text-letter-muted transition-opacity", opening && "opacity-0")}
                 >
-                  Лацыг удаан дарж хугалаарай
+                  Дугтуй дээр удаан дараад нээгээрэй
                 </motion.p>
                 <motion.h2 {...rise(at(0.1))} className="max-w-full font-serif text-[34px] leading-[1.15] font-medium break-words sm:text-[38px]">
                   {to}
                 </motion.h2>
                 <motion.p {...rise(at(0.2))} className="mt-3 max-w-[30ch] text-[15px] leading-relaxed text-letter-muted">
-                  Өнгөрөх жилээс чамд хэлэхийг хүссэн хэдэн үг байна.
+                  Чамд хэлэх гэсэн хэдэн үг байна.
                 </motion.p>
                 <motion.div {...rise(at(0.3))}>
                   <ReaderButton onClick={openEnvelope} disabled={opening}>
-                    {opening ? "Нээж байна…" : "Захиагаа нээх"}
+                    {opening ? "Нээж байна…" : "Захиаг нээх"}
                   </ReaderButton>
                 </motion.div>
                 <motion.p {...rise(at(0.4))} className="mt-6 text-[15px] text-letter-muted">
@@ -302,7 +302,7 @@ export function LetterReader({
 
             {step === 1 && (
               <>
-                <Kicker>Дурсах мөч</Kicker>
+                <Kicker>Энэ жилийн тухай</Kicker>
                 <motion.span
                   className="my-8 inline-grid"
                   initial={{ scale: 0, rotate: -120 }}
@@ -329,9 +329,6 @@ export function LetterReader({
                     </motion.span>
                   ))}
                 </h2>
-                <motion.p {...rise(at(0.3))} className="mt-4 max-w-[30ch] text-[15px] leading-relaxed text-letter-muted">
-                  {YEAR} оныг үдэхээс өмнө чамд хэлэхийг хүссэн үг минь.
-                </motion.p>
                 <motion.div {...rise(at(0.4))}>
                   <ReaderButton onClick={next}>Цааш унших</ReaderButton>
                 </motion.div>

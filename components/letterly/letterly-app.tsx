@@ -193,7 +193,7 @@ export function LetterlyApp() {
                       Захиагаа бичье
                     </h2>
                     <p className="mt-3 text-lg leading-relaxed text-muted-foreground">
-                      Захиа таны хөтөч дээр шифрлэгдээд зөвхөн холбоос дотор хадгалагдана. Бид түүнийг харахгүй.
+                      Захиа тань шифрлэгдээд зөвхөн холбоос дотор хадгалагдана. Бид үүнийг харах боломжгүй.
                     </p>
                   </div>
 
@@ -217,7 +217,7 @@ export function LetterlyApp() {
                       <p className="mb-3 text-[15px] font-medium">Хүлээн авагч ингэж харна</p>
                       <PreviewFrame letter={letter} follow={follow} />
                       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                        Товчлуур дарж эсвэл хажуу тийш чирж хуудсыг эргүүлнэ.
+                        Сум дээр дарж эсвэл хажуу тийш гулсуулж хуудас эргүүлнэ.
                       </p>
                     </aside>
                   </div>

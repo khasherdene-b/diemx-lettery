@@ -147,7 +147,7 @@ export function Hero({ onDemo }: { onDemo: () => void }) {
             transition={{ duration: 0.7, ease, delay: 0.5 }}
           >
             <p className="mt-7 max-w-[48ch] text-lg leading-relaxed text-night-fg">
-              Талархал, хайр, ерөөлөө бичээд шинэ жилийн захиа болгоорой. Ганц холбоосоор илгээхэд л болно.
+              Хэлэх гэсэн үгээ шинэ жилийн захиа болгоорой. Ганц холбоосоор илгээхэд л болно.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-x-4 gap-y-4">
               <a

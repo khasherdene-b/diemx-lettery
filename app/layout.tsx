@@ -32,7 +32,7 @@ const caveat = Caveat({
 
 export const metadata: Metadata = {
   title: "diemx-lettery — Шинэ жилийн захиа",
-  description: "Талархал, хайр, ерөөлөө шинэ жилийн захиа болгоод нууц үгээр хамгаалсан холбоосоор илгээгээрэй.",
+  description: "Хэлэх гэсэн үгээ шинэ жилийн захиа болгоод нууц үгтэй холбоосоор илгээгээрэй.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

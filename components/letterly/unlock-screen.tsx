@@ -124,7 +124,7 @@ export function UnlockScreen({ token, onUnlock, onCreate }: UnlockScreenProps) {
 
         <p className="mt-6 text-sm text-night-fg">
           <Lock className="mr-1.5 inline size-3.5 -translate-y-px" aria-hidden="true" />
-          Илгээгчийн төхөөрөмж дээр шифрлэгдсэн.
+          Захиаг илгээгч өөрийн төхөөрөмж дээр шифрлэсэн.
         </p>
 
         <button

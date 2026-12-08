@@ -12,7 +12,6 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   MIN_PASSWORD,
-  NEXT_YEAR,
   limits,
   makeSealedUrl,
   makeShareUrl,
@@ -137,7 +136,7 @@ export function Editor({
         <Field {...field("message")} label="Захиа" placeholder="Сэтгэлийн үгээ энд бичээрэй…" multiline rows={8} required />
         <Field
           {...field("wish")}
-          label={`${NEXT_YEAR} оны ерөөл`}
+          label="Шинэ оны хүсэл"
           placeholder="Жишээ нь: Эрүүл энх, аз жаргалтай байгаарай…"
           multiline
           rows={3}
@@ -195,7 +194,7 @@ export function Editor({
             <span className="mt-0.5 block text-[15px] text-muted-foreground">
               {storageOK
                 ? "Шифрлэлтгүй хадгалагдана. Олон хүний хэрэглэдэг компьютер дээр бүү ашиглаарай."
-                : "Хөтөч ноорог хадгалахыг зөвшөөрөхгүй байна."}
+                : "Таны браузер ноорог хадгалахыг зөвшөөрөхгүй байна."}
             </span>
           </Label>
         </div>
