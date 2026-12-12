@@ -95,13 +95,10 @@ Instagram, SMS зэрэг урт холбоос тасалдаг сувгаар 
 | Орчин | Хадгалах газар |
 |---|---|
 | `pnpm dev`, өөрийн сервер | `.data/letters/` файлууд (`LETTERS_DATA_DIR`-ээр солино) |
-| Vercel | Upstash Redis заавал (Vercel Marketplace → Upstash) |
+| Vercel | Neon Postgres (Vercel → Storage → Neon). Хүснэгтүүд анхны хүсэлтээр өөрөө үүснэ. |
 
-Redis-ийн environment хувьсагч (утгыг `.env.local` эсвэл hosting-ийн тохиргоонд тавина, repo-д бүү оруул):
+Neon-ийг Vercel-тэй холбоход `DATABASE_URL` автоматаар нэмэгдэнэ. Гараар тохируулах бол утгыг `.env.local` эсвэл hosting-ийн тохиргоонд тавина, repo-д бүү оруул:
 
 ```bash
-UPSTASH_REDIS_REST_URL=<redis-rest-url>
-UPSTASH_REDIS_REST_TOKEN=<redis-rest-token>
-# эсвэл Vercel-ийн нэрээр: KV_REST_API_URL / KV_REST_API_TOKEN
+DATABASE_URL=<postgres-connection-string>
 ```
-
