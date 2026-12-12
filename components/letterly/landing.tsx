@@ -133,7 +133,7 @@ export function Hero({ onDemo }: { onDemo: () => void }) {
 
           <div className="hero-rise">
             <p className="mt-7 max-w-[48ch] text-lg leading-relaxed text-night-fg">
-              Хэлэх гэсэн үгээ шинэ жилийн захиа болгоорой. Ганц холбоосоор илгээхэд л болно.
+              Дугтуйгаа нээж, захиагаа уншаад, нууцалсан ерөөлийг тань олж харах мөчийг нь төсөөл дөө.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-x-4 gap-y-4">
               <a
@@ -155,8 +155,8 @@ export function Hero({ onDemo }: { onDemo: () => void }) {
             </div>
             <ul className="mt-10 grid max-w-md gap-1.5 text-[15px] text-night-fg">
               <li>Бүртгүүлэх шаардлагагүй.</li>
-              <li>Захиа таны төхөөрөмж дээр шифрлэгддэг тул бид уншиж чадахгүй.</li>
-              <li>Нууц үгээр шифрлэгдэж, зөвхөн хүлээн авагч уншина.</li>
+              <li>Захиагаа холбоосоор илгээнэ.</li>
+              <li>Хүсвэл нууц үгээр хамгаалж болно.</li>
             </ul>
             <Countdown className="mt-7 text-[15px] text-night-fg" />
           </div>

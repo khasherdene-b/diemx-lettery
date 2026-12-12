@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { TemplatePicker, ThemePicker } from "@/components/letterly/pickers";
 import { chunky } from "@/components/letterly/styles";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,7 +48,7 @@ interface EditorProps {
 }
 
 const inputClass =
-  "rounded-xl border-input bg-card px-4 text-base shadow-none md:text-base placeholder:text-muted-foreground/70 hover:border-foreground/35 focus-visible:border-ring focus-visible:ring-ring/25";
+  "scroll-mt-8 scroll-mb-48 rounded-xl border-input bg-card px-4 text-base shadow-none md:text-base placeholder:text-muted-foreground/70 hover:border-foreground/35 focus-visible:border-ring focus-visible:ring-ring/25";
 
 export function Editor({
   letter,
@@ -67,6 +68,8 @@ export function Editor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const [pending, setPending] = useState<Template | null>(null);
+  const [attempted, setAttempted] = useState(false);
   const missing = [
     !letter.to.trim() && "хэнд",
     !letter.from.trim() && "хэнээс",
@@ -79,6 +82,7 @@ export function Editor({
     if (busy) return;
     // Validate on submit and send focus to the first field that needs attention.
     if (missing.length || passwordShort) {
+      setAttempted(true);
       setError(
         missing.length
           ? `Дараах талбарыг бөглөнө үү: ${missing.join(", ")}.`
@@ -125,6 +129,7 @@ export function Editor({
   const field = (name: TextField) => ({
     name,
     value: letter[name],
+    attempted,
     onChange: (value: string) => onChange({ [name]: value }),
   });
 
@@ -132,14 +137,35 @@ export function Editor({
     <form
       onSubmit={submit}
       noValidate
+      onChangeCapture={() => setError("")}
       onFocusCapture={(e) => {
         const name = (e.target as HTMLElement).getAttribute("name");
         if (name && name in letter && name !== "theme") onFieldFocus?.(name as TextField);
       }}
       className="rounded-2xl border border-border bg-card"
     >
+      <Dialog open={!!pending} onOpenChange={(open) => !open && setPending(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl" showCloseButton={false}>
+          <DialogTitle>«{pending?.name}» загварыг ашиглах уу?</DialogTitle>
+          <DialogDescription>
+            Одоогийн гарчиг, захиа, ерөөл солигдоно. Нэрс болон өнгө хэвээр үлдэнэ.
+          </DialogDescription>
+          <div className="space-y-3 rounded-xl bg-secondary p-4 font-serif">
+            <strong>{pending?.title || "Хоосон хуудас"}</strong>
+            <p className="whitespace-pre-line">{pending?.message}</p>
+            <p className="italic">{pending?.wish}</p>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setPending(null)}>Бичсэнээ үлдээх</Button>
+            <Button type="button" onClick={() => { if (pending) onTemplate(pending); setPending(null); }}>Солих</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Step n={1} title="Юу хэлэх вэ?" hint="Бэлэн загвараас сонгоод өөрийнхөөрөө засаарай.">
-        <TemplatePicker templates={templates} value={selectedTemplate} onChange={onTemplate} />
+        <TemplatePicker templates={templates} value={selectedTemplate} onChange={(next) => {
+          if (!selectedTemplate && (letter.title || letter.message || letter.wish)) setPending(next);
+          else onTemplate(next);
+        }} />
         <div className="grid gap-5 sm:grid-cols-2">
           <Field {...field("to")} label="Хэнд" placeholder="Жишээ нь: Ээж…" required />
           <Field {...field("from")} label="Хэнээс" placeholder="Таны нэр…" required />
@@ -148,18 +174,18 @@ export function Editor({
         <Field {...field("message")} label="Захиа" placeholder="Сэтгэлийн үгээ энд бичээрэй…" multiline rows={8} required />
         <Field
           {...field("wish")}
-          label="Шинэ оны хүсэл"
+          label="Шинэ оны ерөөл"
           placeholder="Жишээ нь: Эрүүл энх, аз жаргалтай байгаарай…"
           multiline
           rows={3}
         />
       </Step>
 
-      <Step n={2} title="Өнгө төрх" hint="Хүлээн авагч захиаг ямар өнгөөр харахыг сонгоорой.">
+      <Step n={2} title="Өнгө төрх" hint="Захиандаа тохирох өнгө, чимэглэлийг сонгоорой.">
         <ThemePicker value={letter.theme} onChange={(theme) => onChange({ theme })} />
       </Step>
 
-      <Step n={3} title="Нууцлал" hint="Захиаг зөвхөн хүлээн авагч унших боломжтой болгоорой.">
+      <Step n={3} title="Нууцлал" hint="Захиагаа хэн уншиж болохыг сонгоорой.">
         <div className="flex items-start justify-between gap-6">
           <Label htmlFor="protect" className="block cursor-pointer text-base font-normal">
             <span className="block font-medium">Нууц үгээр хамгаалах</span>
@@ -205,14 +231,30 @@ export function Editor({
             <span className="block">Нооргоо энэ төхөөрөмж дээр хадгалах</span>
             <span className="mt-0.5 block text-[15px] text-muted-foreground">
               {storageOK
-                ? "Шифрлэлтгүй хадгалагдана. Олон хүний хэрэглэдэг компьютер дээр бүү ашиглаарай."
-                : "Таны браузер ноорог хадгалахыг зөвшөөрөхгүй байна."}
+                ? "Ноорог шифрлэгдэхгүй тул зөвхөн хувийн төхөөрөмждөө хадгалаарай."
+                : "Хөтөч нооргийг хадгалж чадсангүй. Хуудсыг хаахаас өмнө захиагаа хуулж аваарай."}
             </span>
           </Label>
         </div>
       </Step>
 
       <div className="sticky bottom-0 z-20 rounded-b-2xl border-t border-border bg-card/95 px-5 py-4 backdrop-blur-sm sm:px-8">
+        <div className="mb-3 flex items-center justify-between gap-3 text-sm">
+          <span role="status" className="text-muted-foreground">
+            {missing.length || passwordShort
+              ? `Бөглөх талбар · ${missing.length + Number(passwordShort)}`
+              : "Захиа бэлэн боллоо"}
+          </span>
+          {(missing.length > 0 || passwordShort) && (
+            <button type="button" className="min-h-8 font-medium text-[#2b54c8] underline underline-offset-4"
+              onClick={(event) => {
+                const name = !letter.to.trim() ? "to" : !letter.from.trim() ? "from" : !letter.message.trim() ? "message" : "seal-pass";
+                event.currentTarget.form?.querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
+              }}>
+              {missing.length ? "Бөглөх" : "Нууц үг оруулах"}
+            </button>
+          )}
+        </div>
         <p role="alert" aria-live="polite" className={cn("text-[15px] text-destructive", error && "mb-3")}>
           {error}
         </p>
@@ -222,7 +264,7 @@ export function Editor({
             <span className="hidden sm:inline">Урьдчилан харах</span>
             <span className="sr-only sm:hidden">Урьдчилан харах</span>
           </Button>
-          <Button type="submit" size="lg" disabled={busy} className={cn(chunky, "h-12 flex-1 px-7 text-base font-semibold hover:bg-[#ff9d3a] sm:flex-none")}>
+          <Button type="submit" size="lg" disabled={busy} className={cn(chunky, "h-12 flex-1 px-3 sm:px-7 text-base font-semibold hover:bg-[#ff9d3a] sm:flex-none")}>
             {busy ? (
               <>
                 <LoaderCircle className="animate-spin" aria-hidden="true" /> Шифрлэж байна…
@@ -269,11 +311,13 @@ interface FieldProps {
   multiline?: boolean;
   rows?: number;
   required?: boolean;
+  attempted: boolean;
 }
 
-function Field({ name, label, value, onChange, placeholder, multiline, rows, required }: FieldProps) {
+function Field({ name, label, value, onChange, placeholder, multiline, rows, required, attempted }: FieldProps) {
   const id = useId();
   const max = limits[name];
+  const invalid = attempted && required && !value.trim();
   const near = value.length / max > 0.9;
   return (
     <div className="space-y-2">
@@ -286,6 +330,7 @@ function Field({ name, label, value, onChange, placeholder, multiline, rows, req
           {value.length}/{max}
         </span>
       </div>
+      {invalid && <p id={id + "-error"} className="text-sm text-destructive">{label} талбарыг бөглөөрэй.</p>}
       {multiline ? (
         <Textarea
           id={id}
@@ -294,6 +339,8 @@ function Field({ name, label, value, onChange, placeholder, multiline, rows, req
           rows={rows}
           maxLength={max}
           required={required}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? id + "-error" : undefined}
           placeholder={placeholder}
           autoComplete="off"
           onChange={(e) => onChange(e.target.value)}
@@ -306,6 +353,8 @@ function Field({ name, label, value, onChange, placeholder, multiline, rows, req
           value={value}
           maxLength={max}
           required={required}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? id + "-error" : undefined}
           placeholder={placeholder}
           autoComplete="off"
           onChange={(e) => onChange(e.target.value)}

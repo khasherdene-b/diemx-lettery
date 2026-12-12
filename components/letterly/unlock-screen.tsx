@@ -44,7 +44,7 @@ export function UnlockScreen({ token, onUnlock, onCreate }: UnlockScreenProps) {
       setError(
         !globalThis.crypto?.subtle
           ? "Энэ холбоосыг https:// хаягаар нээнэ үү."
-          : "Нууц үг таарсангүй. Том, жижиг үсэг болон зайг шалгаад дахин оролдоно уу.",
+          : "Нууц үг таарсангүй. Том, жижиг үсгээ шалгаарай. Хуулахдаа илүү зай оруулсан эсэхээ бас нягтлаарай.",
       );
       setBusy(false);
     }
@@ -88,7 +88,7 @@ export function UnlockScreen({ token, onUnlock, onCreate }: UnlockScreenProps) {
               name="password"
               type={show ? "text" : "password"}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => { setPassword(e.target.value); setError(""); }}
               maxLength={256}
               autoComplete="off"
               spellCheck={false}
@@ -124,7 +124,7 @@ export function UnlockScreen({ token, onUnlock, onCreate }: UnlockScreenProps) {
 
         <p className="mt-6 text-sm text-night-fg">
           <Lock className="mr-1.5 inline size-3.5 -translate-y-px" aria-hidden="true" />
-          Захиаг илгээгч өөрийн төхөөрөмж дээр шифрлэсэн.
+          Нууц үг ирээгүй бол захиа илгээсэн хүнээс асуугаарай.
         </p>
 
         <button

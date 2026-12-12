@@ -137,7 +137,7 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
     if (preview) setPreviewMounted(true);
   }, [preview]);
   const [savedPoint, setSavedPoint] = useState<Letter>(initialLetter);
-  const loaded = useRef(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     try {
@@ -152,7 +152,7 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
     } catch {
       setStorageOK(false);
     }
-    loaded.current = true;
+    setLoaded(true);
     if (shortId) {
       let live = true;
       routeFromShortLink(shortId).then((next) => live && setRoute(next));
@@ -160,7 +160,15 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
         live = false;
       };
     }
-    const sync = () => setRoute(routeFromHash(window.location.hash));
+    const sync = () => {
+      const next = routeFromHash(window.location.hash);
+      if (next.kind !== "compose") {
+        setShare(null);
+        setPreview(null);
+        toast.dismiss("template-change");
+      }
+      setRoute(next);
+    };
     sync();
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
@@ -168,7 +176,7 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
 
   // Persist (or clear) the draft only while composing.
   useEffect(() => {
-    if (!loaded.current || route.kind !== "compose") return;
+    if (!loaded || route.kind !== "compose") return;
     try {
       if (saveDraft) localStorage.setItem(DRAFT_KEY, JSON.stringify(letter));
       else localStorage.removeItem(DRAFT_KEY);
@@ -176,10 +184,10 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
     } catch {
       setStorageOK(false);
     }
-  }, [letter, saveDraft, route.kind]);
+  }, [loaded, letter, saveDraft, route.kind]);
 
   // Warn before leaving with writing that is neither saved nor sent.
-  const unsaved = route.kind === "compose" && !saveDraft && !sameText(letter, savedPoint);
+  const unsaved = route.kind === "compose" && (!saveDraft || !storageOK) && !sameText(letter, savedPoint);
   useEffect(() => {
     if (!unsaved) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -200,7 +208,8 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
     setSelectedTemplate(t.id);
     if (wasCustom)
       toast(`“${t.name}” загварыг ашиглалаа`, {
-        description: "Таны бичсэн текст солигдсон.",
+        id: "template-change",
+        description: "Гарчиг, захиа, ерөөлийг сольсон.",
         action: {
           label: "Буцаах",
           onClick: () => {
@@ -264,7 +273,7 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
                       Захиагаа бичье
                     </h2>
                     <p className="mt-3 text-lg leading-relaxed text-muted-foreground">
-                      Захиа тань таны төхөөрөмж дээр шифрлэгдэнэ. Бид зөвхөн шифрлэгдсэн хувилбарыг хадгалдаг тул уншиж чадахгүй.
+                      Хэнд зориулж байгаагаа бичээд, хамтдаа өнгөрүүлсэн нэг мөчөө дурсаж эхлээрэй.
                     </p>
                   </div>
 
@@ -280,6 +289,7 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
                       onPreview={() => setPreview(letter)}
                       onFieldFocus={(name) => setFollow({ step: fieldStep[name], at: Date.now() })}
                       onShared={(result) => {
+                        toast.dismiss("template-change");
                         setShare(result);
                         setSavedPoint(letter);
                       }}
@@ -288,7 +298,7 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
                       <p className="mb-3 text-[15px] font-medium">Хүлээн авагч ингэж харна</p>
                       {wide ? <PreviewFrame letter={letter} follow={follow} /> : <div className="h-[652px]" />}
                       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                        Сум дээр дарж эсвэл хажуу тийш гулсуулж хуудас эргүүлнэ.
+                        Сумыг дарж эсвэл хажуу тийш шударч хуудсаа эргүүлээрэй.
                       </p>
                     </aside>
                   </div>
@@ -300,9 +310,9 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
         </motion.div>
       </AnimatePresence>
 
-      {previewMounted && <PreviewDialog letter={preview} onClose={() => setPreview(null)} />}
+      {route.kind === "compose" && previewMounted && <PreviewDialog letter={preview} onClose={() => setPreview(null)} />}
 
-      {shareMounted && (
+      {route.kind === "compose" && shareMounted && (
         <ShareDialog
           open={!!share}
           onOpenChange={(open) => !open && setShare(null)}

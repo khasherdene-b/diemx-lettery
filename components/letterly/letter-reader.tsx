@@ -23,7 +23,7 @@ import { getTheme } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
 const STEPS = 4;
-const stepNames = ["Дугтуй", "Гарчиг", "Захиа", "Хүсэл"];
+const stepNames = ["Дугтуй", "Гарчиг", "Захиа", "Ерөөл"];
 
 interface LetterReaderProps {
   letter: Letter;
@@ -62,6 +62,8 @@ export function LetterReader({
   className,
 }: LetterReaderProps) {
   const [[step, dir], setStepState] = useState<[number, number]>([0, 1]);
+  const [plain, setPlain] = useState(false);
+  const [large, setLarge] = useState(false);
   const [opening, setOpening] = useState(false);
   const openTimer = useRef<number | undefined>(undefined);
   const root = useRef<HTMLDivElement>(null);
@@ -75,7 +77,7 @@ export function LetterReader({
   const tiltX = useSpring(useMotionValue(0), { stiffness: 120, damping: 14 });
   const tiltY = useSpring(useMotionValue(0), { stiffness: 120, damping: 14 });
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (reduce || e.pointerType !== "mouse") return;
+    if (plain || reduce || e.pointerType !== "mouse") return;
     const r = e.currentTarget.getBoundingClientRect();
     tiltY.set(((e.clientX - r.left) / r.width - 0.5) * 10);
     tiltX.set(((e.clientY - r.top) / r.height - 0.5) * -8);
@@ -139,7 +141,7 @@ export function LetterReader({
 
   // Fireworks when the final page is reached.
   useEffect(() => {
-    if (step !== STEPS - 1 || quiet.current) return;
+    if (plain || reduce || step !== STEPS - 1 || quiet.current) return;
     // Wait for the tree to finish building before the sky lights up.
     let stop: (() => void) | undefined;
     const id = window.setTimeout(() => {
@@ -149,10 +151,10 @@ export function LetterReader({
       window.clearTimeout(id);
       stop?.();
     };
-  }, [step, theme]);
+  }, [step, theme, plain, reduce]);
 
   useEffect(() => {
-    if (!keyboard) return;
+    if (!keyboard || plain) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest("input, textarea, [contenteditable]")) return;
@@ -162,7 +164,7 @@ export function LetterReader({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [keyboard, next, prev]);
+  }, [keyboard, next, prev, plain]);
 
   // A swipe turns the page only when it is clearly sideways: a long drag, or a
   // fast flick that also travelled. A vertical scroll that drifts never does.
@@ -197,11 +199,24 @@ export function LetterReader({
       onPointerMove={onPointerMove}
       onPointerLeave={resetTilt}
     >
-      <ThemeScene theme={letter.theme} />
+      {!plain && <ThemeScene theme={letter.theme} />}
 
       {/* top bar */}
       <div className="flex h-9 shrink-0 items-center justify-between px-4 pt-4 text-[13px] text-letter-muted sm:px-5 sm:pt-5">
         <span>{YEAR} оны захиа</span>
+        {full && (
+          <button
+            type="button"
+            className="rounded-full border border-current/40 px-3 py-2 font-medium text-letter-fg hover:bg-current/10"
+            onClick={() => {
+              resetTilt();
+              go(step);
+              setPlain(!plain);
+            }}
+          >
+            {plain ? "Хуудас эргүүлж унших" : "Нэг дор унших"}
+          </button>
+        )}
         {onClose ? (
           <button
             type="button"
@@ -216,20 +231,46 @@ export function LetterReader({
         )}
       </div>
 
+      {plain ? (
+        <article className="mx-4 my-6 rounded-2xl bg-[#fffaf0] px-5 py-6 text-[#312617] shadow-xl [overflow-wrap:anywhere] sm:px-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/15 pb-4 text-sm">
+            <p>{YEAR} оны арван хоёрдугаар сар</p>
+            <button
+              type="button"
+              aria-pressed={large}
+              onClick={() => setLarge(!large)}
+              className="rounded-full border border-black/25 px-3 py-2 font-medium hover:bg-black/5"
+            >
+              {large ? "Хэвийн хэмжээ" : "Үсэг томруулах"}
+            </button>
+          </div>
+          <div className={cn("space-y-5 pt-5 font-serif leading-[1.85] whitespace-pre-wrap", large ? "text-[22px]" : "text-lg")}>
+            <p className="italic">{to}</p>
+            {letter.title.trim() && <h2 className="text-[1.35em] leading-snug font-semibold">{letter.title}</h2>}
+            <p>{letter.message || "Таны бичсэн захиа энд харагдана."}</p>
+            {letter.wish.trim() && <p className="border-l-2 border-[#ae7033] pl-4 italic">{letter.wish}</p>}
+            <p className="text-right">Сэтгэлээсээ,<br />{from}</p>
+          </div>
+          <button type="button" className="mt-6 w-full rounded-full border border-black/20 py-3 text-sm font-medium"
+            onClick={() => root.current?.scrollIntoView({ block: "start" })}>
+            Эхэнд очих
+          </button>
+        </article>
+      ) : (
+      <>
       {/* progress */}
-      <div className="mt-3 flex shrink-0 gap-1.5 px-4 sm:mt-4 sm:px-5" role="tablist" aria-label="Захианы хэсгүүд">
+      <div className="mt-3 flex shrink-0 gap-1.5 px-4 sm:mt-4 sm:px-5" role="group" aria-label="Захианы хэсгүүд">
         {stepNames.map((name, i) => (
           <button
             key={name}
             type="button"
-            role="tab"
-            aria-selected={i === step}
+            aria-current={i === step ? "step" : undefined}
             aria-label={`${i + 1}-р хэсэг: ${name}`}
             onClick={() => go(i)}
-            className="relative h-1 flex-1 overflow-hidden rounded-full bg-current/20 focus-visible:ring-2 focus-visible:ring-current focus-visible:outline-none"
+            className="relative flex h-7 flex-1 items-center rounded-full before:h-1 before:w-full before:rounded-full before:bg-current/20 focus-visible:ring-2 focus-visible:ring-current focus-visible:outline-none"
           >
             <motion.span
-              className="absolute inset-y-0 left-0 rounded-full"
+              className="absolute left-0 h-1 rounded-full"
               style={{ background: "var(--lt-accent)" }}
               initial={false}
               animate={{ width: i <= step ? "100%" : "0%" }}
@@ -298,7 +339,7 @@ export function LetterReader({
                   {...rise(at(0.5))}
                   className={cn("mb-4 text-[13px] text-letter-muted transition-opacity", opening && "opacity-0")}
                 >
-                  Дугтуй дээр удаан дараад нээгээрэй
+                  Лацан дээр удаан дарж нээгээрэй
                 </motion.p>
                 <motion.h2 {...rise(at(0.1))} className="max-w-full font-serif text-[34px] leading-[1.15] font-medium [overflow-wrap:anywhere] sm:text-[38px]">
                   {to}
@@ -435,13 +476,15 @@ export function LetterReader({
         <NavButton onClick={prev} disabled={step === 0} label="Өмнөх хэсэг">
           <ArrowLeft className="size-4" aria-hidden="true" />
         </NavButton>
-        <span className="text-letter-muted">
-          {step + 1} / {STEPS}
+        <span aria-live="polite" className="text-letter-muted">
+          {stepNames[step]} · {step + 1} / {STEPS}
         </span>
-        <NavButton onClick={next} disabled={step === STEPS - 1} label="Дараах хэсэг">
+        <NavButton onClick={next} disabled={step === STEPS - 1} label="Дараагийн хэсэг">
           <ArrowRight className="size-4" aria-hidden="true" />
         </NavButton>
       </div>
+      </>
+      )}
     </div>
   );
 }
