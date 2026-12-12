@@ -9,7 +9,7 @@ import {
   useSpring,
   type PanInfo,
 } from "motion/react";
-import { ArrowDown, ArrowLeft, ArrowRight, ChevronDown, PenLine, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, PenLine, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChristmasTree } from "@/components/letterly/christmas-tree";
 import { Envelope } from "@/components/letterly/envelope";
@@ -64,6 +64,7 @@ export function LetterReader({
   const [[step, dir], setStepState] = useState<[number, number]>([0, 1]);
   const [opening, setOpening] = useState(false);
   const openTimer = useRef<number | undefined>(undefined);
+  const root = useRef<HTMLDivElement>(null);
   const theme = getTheme(letter.theme);
   const full = variant === "full";
   const reduce = useReducedMotion();
@@ -163,9 +164,20 @@ export function LetterReader({
     return () => window.removeEventListener("keydown", onKey);
   }, [keyboard, next, prev]);
 
+  // A swipe turns the page only when it is clearly sideways: a long drag, or a
+  // fast flick that also travelled. A vertical scroll that drifts never does.
   const onDragEnd = (_: unknown, info: PanInfo) => {
-    if (info.offset.x < -60 || info.velocity.x < -400) next();
-    else if (info.offset.x > 60 || info.velocity.x > 400) prev();
+    const { x, y } = info.offset;
+    if (Math.abs(x) < Math.abs(y) * 2) return;
+    const fling = Math.abs(x) > 40 && Math.abs(info.velocity.x) > 500;
+    if (x < -90 || (fling && x < 0)) next();
+    else if (x > 90 || (fling && x > 0)) prev();
+  };
+
+  // A new page starts at its top, even if the last one was scrolled far down.
+  const toTop = () => {
+    const el = root.current;
+    if (full && el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
   };
 
   const to = letter.to.trim() || "Найз минь";
@@ -173,10 +185,11 @@ export function LetterReader({
 
   return (
     <div
+      ref={root}
       data-letter-theme={letter.theme}
       className={cn(
-        "letter-bg-live relative isolate flex flex-col overflow-hidden",
-        full ? "h-[min(780px,92dvh)] rounded-2xl" : "h-[640px] rounded-[22px]",
+        "letter-bg-live relative isolate flex flex-col overflow-clip",
+        full ? "min-h-[min(780px,92svh)] scroll-mt-2 rounded-2xl" : "h-[640px] rounded-[22px]",
         className,
       )}
       onPointerDownCapture={() => (quiet.current = false)}
@@ -228,10 +241,13 @@ export function LetterReader({
 
       {/* story */}
       <motion.div
-        className="relative flex min-h-0 flex-1 flex-col overflow-hidden perspective-[1100px]"
+        className={cn(
+          "relative flex flex-1 flex-col perspective-[1100px]",
+          full ? "overflow-x-clip" : "min-h-0 overflow-hidden",
+        )}
         style={{ rotateX: tiltX, rotateY: tiltY, transformStyle: "preserve-3d" }}
       >
-        <AnimatePresence mode="wait" custom={dir} initial={false}>
+        <AnimatePresence mode="wait" custom={dir} initial={false} onExitComplete={toTop}>
           <motion.section
             key={step}
             custom={dir}
@@ -241,14 +257,15 @@ export function LetterReader({
             exit="exit"
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
             style={{ transformOrigin: dir > 0 ? "0% 50%" : "100% 50%", backfaceVisibility: "hidden" }}
-            drag="x"
+            // The letter page is for reading and scrolling: no swiping there at all.
+            drag={step === 2 ? false : "x"}
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.18}
             dragDirectionLock
             onDragEnd={onDragEnd}
             className={cn(
-              "flex min-h-0 flex-1 touch-pan-y flex-col items-center justify-center-safe overflow-y-auto overscroll-contain px-4 py-4 text-center select-none sm:px-6 sm:py-6",
-              full && "sm:px-10",
+              "flex flex-1 touch-pan-y flex-col items-center justify-center-safe px-4 py-4 text-center select-none sm:px-6 sm:py-6",
+              full ? "sm:px-10" : "min-h-0 overflow-y-auto overscroll-contain",
             )}
             aria-live="polite"
           >
@@ -283,7 +300,7 @@ export function LetterReader({
                 >
                   Дугтуй дээр удаан дараад нээгээрэй
                 </motion.p>
-                <motion.h2 {...rise(at(0.1))} className="max-w-full font-serif text-[34px] leading-[1.15] font-medium break-words sm:text-[38px]">
+                <motion.h2 {...rise(at(0.1))} className="max-w-full font-serif text-[34px] leading-[1.15] font-medium [overflow-wrap:anywhere] sm:text-[38px]">
                   {to}
                 </motion.h2>
                 <motion.p {...rise(at(0.2))} className="mt-3 max-w-[30ch] text-[15px] leading-relaxed text-letter-muted">
@@ -294,7 +311,7 @@ export function LetterReader({
                     {opening ? "Нээж байна…" : "Захиаг нээх"}
                   </ReaderButton>
                 </motion.div>
-                <motion.p {...rise(at(0.4))} className="mt-6 text-[15px] text-letter-muted">
+                <motion.p {...rise(at(0.4))} className="mt-6 max-w-full text-[15px] [overflow-wrap:anywhere] text-letter-muted">
                   Илгээсэн: <span className="font-hand text-xl text-letter-fg">{from}</span>
                 </motion.p>
               </>
@@ -316,11 +333,11 @@ export function LetterReader({
                     style={{ color: "var(--lt-accent)" }}
                   />
                 </motion.span>
-                <h2 className="max-w-full font-serif text-[30px] leading-[1.2] font-medium break-words sm:text-[34px]">
+                <h2 className="max-w-full font-serif text-[30px] leading-[1.2] font-medium [overflow-wrap:anywhere] sm:text-[34px]">
                   {(letter.title || "Дурсамж дүүрэн нэгэн жил.").split(/\s+/).map((word, i) => (
                     <motion.span
                       key={i}
-                      className="inline-block"
+                      className="inline-block max-w-full [overflow-wrap:anywhere]"
                       initial={{ opacity: 0, y: 18, rotateX: -80, filter: "blur(4px)" }}
                       animate={{ opacity: 1, y: 0, rotateX: 0, filter: "blur(0px)" }}
                       transition={{ delay: at(0.25 + i * 0.07), duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
@@ -341,6 +358,7 @@ export function LetterReader({
                 from={from}
                 text={letter.message || "Таны бичсэн захиа энд харагдана."}
                 instant={!full || !!reduce}
+                contained={!full}
                 smooth={!reduce}
                 buttonDelay={at(0.3)}
                 onNext={next}
@@ -430,7 +448,7 @@ export function LetterReader({
 
 function Wish({ text }: { text: string }) {
   return (
-    <p className="px-3 py-2 font-serif text-lg leading-relaxed break-words text-letter-muted italic">
+    <p className="px-3 py-2 font-serif text-lg leading-relaxed [overflow-wrap:anywhere] text-letter-muted italic">
       “{text || "Сайхан бүхэн чамайг олох болтугай."}”
     </p>
   );
@@ -454,17 +472,31 @@ function useTypewriter(text: string, instant: boolean) {
   return { visible: done ? text : text.slice(0, shown), done, finish: () => setShown(Infinity) };
 }
 
+/** The element that scrolls `el`: a dialog, or the page itself. */
+function scrollParent(el: HTMLElement | null): HTMLElement {
+  for (let node = el?.parentElement; node; node = node.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node;
+  }
+  return (document.scrollingElement ?? document.documentElement) as HTMLElement;
+}
+
 /**
- * The letter on paper. A long message scrolls inside the paper, which shrinks
- * to fit the screen; a fade and a "scroll down" cue show there is more, and the
- * main button keeps reading (scrolls a screenful) until the end is reached, so
- * nobody skips to the next page without knowing the letter went on.
+ * The letter on paper.
+ *
+ * Full (recipient): the paper grows with the text and the page itself scrolls,
+ * which is the one kind of scrolling every phone and in-app browser gets right.
+ * The way on ("Бас нэг зүйл") sits under the signature, so it is only reached
+ * after the letter, and only appears once the text has finished typing. While
+ * the top of a letter is on screen but its end is not, a cue says to scroll.
+ *
+ * Contained (editor preview, fixed height): the text scrolls inside the paper.
  */
 function MessagePage({
   to,
   from,
   text,
   instant,
+  contained,
   smooth,
   buttonDelay,
   onNext,
@@ -473,115 +505,118 @@ function MessagePage({
   from: string;
   text: string;
   instant: boolean;
+  contained: boolean;
   smooth: boolean;
   buttonDelay: number;
   onNext: () => void;
 }) {
   const { visible, done, finish } = useTypewriter(text, instant);
-  const box = useRef<HTMLDivElement>(null);
-  const [atEnd, setAtEnd] = useState(true);
-  const [scrolled, setScrolled] = useState(false);
+  const startRef = useRef<HTMLSpanElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const [startVisible, setStartVisible] = useState(true);
+  const [endBelow, setEndBelow] = useState(false);
 
-  const measure = useCallback(() => {
-    const el = box.current;
-    if (el) setAtEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 8);
-  }, []);
-
-  // Re-check when the box resizes (screen, rotation) or the text grows (typing).
   useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    const start = startRef.current;
+    const end = endRef.current;
+    if (contained || !start || !end) return;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === start) setStartVisible(entry.isIntersecting);
+        else setEndBelow(!entry.isIntersecting && entry.boundingClientRect.top > 0);
+      }
+    });
+    observer.observe(start);
+    observer.observe(end);
     return () => observer.disconnect();
-  }, [measure]);
+  }, [contained]);
 
-  const advance = () => {
-    if (!done) finish();
-    const el = box.current;
-    if (!atEnd && el) el.scrollBy({ top: el.clientHeight * 0.8, behavior: smooth ? "smooth" : "auto" });
-    else if (done) onNext();
+  const showCue = !contained && startVisible && endBelow;
+  // Tilting or folding a tall sheet swings its far end sideways (0.5° over
+  // 2000px is ~20px) and clips the text, so only short letters get the flourish.
+  const flourish = contained || text.length < 500;
+  const scrollOn = () => {
+    finish();
+    const scroller = scrollParent(endRef.current);
+    const height = scroller === document.scrollingElement ? window.innerHeight : scroller.clientHeight;
+    scroller.scrollBy({ top: height * 0.7, behavior: smooth ? "smooth" : "auto" });
   };
 
   return (
     <>
       <motion.article
-        initial={{ opacity: 0, rotateX: -75, y: -10 }}
-        animate={{ opacity: 1, rotateX: 0, y: 0, rotate: -0.5 }}
+        initial={flourish ? { opacity: 0, rotateX: -75, y: -10 } : { opacity: 0, y: 16 }}
+        animate={flourish ? { opacity: 1, rotateX: 0, y: 0, rotate: -0.5 } : { opacity: 1, y: 0 }}
         style={{ transformOrigin: "50% 0%" }}
-        transition={{ type: "spring", stiffness: 90, damping: 14, delay: 0.1 }}
-        className="letter-paper relative flex min-h-0 w-full max-w-md flex-col rounded-md px-5 pt-5 pb-5 text-left shadow-[0_24px_48px_-20px_rgb(0_0_0/0.55)] select-text sm:px-6 sm:pt-6 sm:pb-7"
+        transition={flourish ? { type: "spring", stiffness: 90, damping: 14, delay: 0.1 } : { duration: 0.45, delay: 0.1 }}
+        className="letter-paper relative w-full max-w-md rounded-md px-5 pt-5 pb-6 text-left shadow-[0_24px_48px_-20px_rgb(0_0_0/0.55)] select-text sm:px-7 sm:pt-7 sm:pb-8"
       >
-        <span className="shrink-0 text-[13px] opacity-60">{YEAR} оны 12-р сар</span>
-        <h3 className="mt-2 shrink-0 font-serif text-[22px] font-semibold break-words sm:mt-3">{to},</h3>
-        <div className="relative mt-2 flex min-h-0 flex-col sm:mt-3">
-          <div
-            ref={box}
-            onScroll={(e) => {
-              measure();
-              if (e.currentTarget.scrollTop > 4) setScrolled(true);
-            }}
-            tabIndex={atEnd ? undefined : 0}
-            role="region"
-            aria-label="Захианы бичвэр"
-            className={cn(
-              "min-h-0 overflow-y-auto overscroll-contain rounded-sm pr-1 font-serif text-[17px] leading-[1.9em] break-words whitespace-pre-line focus-visible:ring-2 focus-visible:ring-current/40 focus-visible:outline-none",
-              !atEnd && "[mask-image:linear-gradient(to_bottom,black_calc(100%-4.5rem),transparent)]",
+        <span ref={startRef} className="block text-[13px] opacity-60">
+          {YEAR} оны 12-р сар
+        </span>
+        <h3 className="mt-2 font-serif text-[22px] font-semibold [overflow-wrap:anywhere] sm:mt-3">{to},</h3>
+        <div
+          className={cn(
+            "mt-2 font-serif text-[17px] leading-[1.9em] [overflow-wrap:anywhere] whitespace-pre-line sm:mt-3 sm:text-[18px]",
+            contained && "max-h-[260px] overflow-y-auto overscroll-contain pr-1",
+          )}
+        >
+          <span className="sr-only">{text}</span>
+          <span aria-hidden="true" onClick={finish} className={cn(!done && "cursor-pointer")}>
+            {visible}
+            {!done && (
+              <span
+                className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[0.18em] animate-pulse"
+                style={{ background: "var(--lt-accent)" }}
+              />
             )}
-          >
-            <div>
-              <span className="sr-only">{text}</span>
-              <span aria-hidden="true" onClick={finish} className={cn(!done && "cursor-pointer")}>
-                {visible}
-                {!done && (
-                  <span
-                    className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[0.18em] animate-pulse"
-                    style={{ background: "var(--lt-accent)" }}
-                  />
-                )}
-              </span>
-            </div>
-          </div>
-          <AnimatePresence>
-            {!atEnd && !scrolled && (
-              <motion.button
-                type="button"
-                tabIndex={-1}
-                aria-hidden="true"
-                onClick={advance}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="absolute bottom-1 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full px-3 py-1 text-[13px] font-medium whitespace-nowrap shadow-sm"
-                style={{ background: "var(--lt-ink)", color: "var(--lt-paper)" }}
-              >
-                Доош гүйлгэж уншаарай
-                <ChevronDown className={cn("size-3.5", smooth && "animate-bounce")} />
-              </motion.button>
-            )}
-          </AnimatePresence>
+          </span>
         </div>
-        <div className="mt-4 shrink-0 text-right sm:mt-5">
+        <div className="mt-5 text-right">
           <span className="text-sm opacity-70">Сэтгэлээсээ,</span>
           <br />
-          <span className="font-hand text-[28px] leading-none break-words" style={{ color: "var(--lt-accent)" }}>
+          <span className="font-hand text-[28px] leading-none [overflow-wrap:anywhere]" style={{ color: "var(--lt-accent)" }}>
             {from}
           </span>
         </div>
+        <div ref={endRef} aria-hidden="true" className="h-px" />
+
+        {/* Sticks to the bottom of the screen while it is needed. */}
+        {!contained && (
+          <div className="pointer-events-none sticky bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-10 -mb-2 flex h-0 items-end justify-center">
+            <AnimatePresence>
+              {showCue && (
+                <motion.button
+                  type="button"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onClick={scrollOn}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 8 }}
+                  transition={{ delay: 0.4 }}
+                  className="pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium whitespace-nowrap shadow-[0_8px_24px_-6px_rgb(0_0_0/0.45)]"
+                  style={{ background: "var(--lt-ink)", color: "var(--lt-paper)" }}
+                >
+                  Доош гүйлгэж уншаарай
+                  <ChevronDown className={cn("size-4", smooth && "animate-bounce")} />
+                </motion.button>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
       </motion.article>
-      <motion.div {...rise(buttonDelay)} className="shrink-0">
-        <ReaderButton onClick={advance}>
-          {atEnd ? (
-            "Бас нэг зүйл"
-          ) : (
-            <>
-              Үргэлжлүүлэн унших <ArrowDown className="size-4" aria-hidden="true" />
-            </>
+
+      {/* Appears only once the whole letter is out, so it never jumps under a finger. */}
+      <div className="flex h-[76px] shrink-0 items-end sm:h-[84px]">
+        <AnimatePresence>
+          {(done || contained) && (
+            <motion.div {...rise(contained ? buttonDelay : 0.15)}>
+              <ReaderButton onClick={onNext}>Бас нэг зүйл</ReaderButton>
+            </motion.div>
           )}
-        </ReaderButton>
-      </motion.div>
+        </AnimatePresence>
+      </div>
     </>
   );
 }

@@ -286,7 +286,7 @@ function Recipient({ letter, onCreate }: { letter: Letter; onCreate: () => void 
           variant="full"
           keyboard
           onCreate={onCreate}
-          className="h-[max(520px,min(820px,calc(100dvh-4.25rem)))]"
+          className="min-h-[max(520px,calc(100svh-4.25rem))]"
         />
       </div>
       <p className="relative mt-6 max-w-sm text-center font-serif text-base italic opacity-80">
