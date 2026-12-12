@@ -273,7 +273,7 @@ function Recipient({ letter, onCreate }: { letter: Letter; onCreate: () => void 
   return (
     <main
       data-letter-theme={letter.theme}
-      className="relative flex min-h-dvh flex-col items-center px-3 pt-4 pb-8 sm:px-4"
+      className="relative flex min-h-dvh flex-col items-center px-2 pt-4 pb-8 sm:px-4"
       style={{ background: "var(--lt-from)", color: "var(--lt-fg)" }}
     >
       <Snowfall fixed color={letter.theme === "snow" ? "47,95,191" : "255,255,255"} density={0.8} />
@@ -281,7 +281,13 @@ function Recipient({ letter, onCreate }: { letter: Letter; onCreate: () => void 
         <Logo className="text-[15px]" />
       </div>
       <div className="relative w-full max-w-md shadow-[0_40px_80px_-30px_rgb(0_0_0/0.7)]">
-        <LetterReader letter={letter} variant="full" keyboard onCreate={onCreate} />
+        <LetterReader
+          letter={letter}
+          variant="full"
+          keyboard
+          onCreate={onCreate}
+          className="h-[max(520px,min(820px,calc(100dvh-4.25rem)))]"
+        />
       </div>
       <p className="relative mt-6 max-w-sm text-center font-serif text-base italic opacity-80">
         Зарим үгийг зурвасаар биш, захиагаар хэлмээр санагддаг.

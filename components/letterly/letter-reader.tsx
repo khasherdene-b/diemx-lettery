@@ -9,7 +9,7 @@ import {
   useSpring,
   type PanInfo,
 } from "motion/react";
-import { ArrowLeft, ArrowRight, PenLine, RotateCcw, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ChevronDown, PenLine, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChristmasTree } from "@/components/letterly/christmas-tree";
 import { Envelope } from "@/components/letterly/envelope";
@@ -176,7 +176,7 @@ export function LetterReader({
       data-letter-theme={letter.theme}
       className={cn(
         "letter-bg-live relative isolate flex flex-col overflow-hidden",
-        full ? "min-h-[min(780px,92dvh)] rounded-2xl" : "h-[640px] rounded-[22px]",
+        full ? "h-[min(780px,92dvh)] rounded-2xl" : "h-[640px] rounded-[22px]",
         className,
       )}
       onPointerDownCapture={() => (quiet.current = false)}
@@ -187,7 +187,7 @@ export function LetterReader({
       <ThemeScene theme={letter.theme} />
 
       {/* top bar */}
-      <div className="flex h-9 items-center justify-between px-5 pt-5 text-[13px] text-letter-muted">
+      <div className="flex h-9 shrink-0 items-center justify-between px-4 pt-4 text-[13px] text-letter-muted sm:px-5 sm:pt-5">
         <span>{YEAR} оны захиа</span>
         {onClose ? (
           <button
@@ -204,7 +204,7 @@ export function LetterReader({
       </div>
 
       {/* progress */}
-      <div className="mt-4 flex gap-1.5 px-5" role="tablist" aria-label="Захианы хэсгүүд">
+      <div className="mt-3 flex shrink-0 gap-1.5 px-4 sm:mt-4 sm:px-5" role="tablist" aria-label="Захианы хэсгүүд">
         {stepNames.map((name, i) => (
           <button
             key={name}
@@ -228,7 +228,7 @@ export function LetterReader({
 
       {/* story */}
       <motion.div
-        className="relative flex flex-1 flex-col overflow-hidden perspective-[1100px]"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden perspective-[1100px]"
         style={{ rotateX: tiltX, rotateY: tiltY, transformStyle: "preserve-3d" }}
       >
         <AnimatePresence mode="wait" custom={dir} initial={false}>
@@ -247,7 +247,7 @@ export function LetterReader({
             dragDirectionLock
             onDragEnd={onDragEnd}
             className={cn(
-              "flex flex-1 touch-pan-y flex-col items-center justify-center px-6 py-6 text-center select-none",
+              "flex min-h-0 flex-1 touch-pan-y flex-col items-center justify-center-safe overflow-y-auto overscroll-contain px-4 py-4 text-center select-none sm:px-6 sm:py-6",
               full && "sm:px-10",
             )}
             aria-live="polite"
@@ -274,7 +274,7 @@ export function LetterReader({
                     animate={opening || reduce ? { y: 0, rotate: 0 } : { y: [0, -10, 0], rotate: [0, 1.5, 0] }}
                     transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
                   >
-                    <Envelope open={opening} seal={seal} className={full ? "w-72 sm:w-80" : "w-60"} />
+                    <Envelope open={opening} seal={seal} className={full ? "w-64 sm:w-80 [@media(max-height:720px)]:w-52" : "w-60"} />
                   </motion.div>
                 </motion.button>
                 <motion.p
@@ -336,45 +336,27 @@ export function LetterReader({
             )}
 
             {step === 2 && (
-              <>
-                <motion.article
-                  initial={{ opacity: 0, rotateX: -75, y: -10 }}
-                  animate={{ opacity: 1, rotateX: 0, y: 0, rotate: -0.5 }}
-                  style={{ transformOrigin: "50% 0%" }}
-                  transition={{ type: "spring", stiffness: 90, damping: 14, delay: 0.1 }}
-                  className="letter-paper relative w-full max-w-md rounded-md px-6 pt-6 pb-7 text-left shadow-[0_24px_48px_-20px_rgb(0_0_0/0.55)] select-text"
-                >
-                  <span className="text-[13px] opacity-60">{YEAR} оны 12-р сар</span>
-                  <h3 className="mt-3 font-serif text-[22px] font-semibold break-words">{to},</h3>
-                  <div
-                    className={cn(
-                      "mt-3 overflow-y-auto overscroll-contain pr-1 font-serif text-[17px] leading-[1.9em] break-words whitespace-pre-line",
-                      full ? "max-h-[46dvh]" : "max-h-[260px]",
-                    )}
-                  >
-                    <Typewriter text={letter.message || "Таны бичсэн захиа энд харагдана."} instant={!full || !!reduce} />
-                  </div>
-                  <div className="mt-5 text-right">
-                    <span className="text-sm opacity-70">Сэтгэлээсээ,</span>
-                    <br />
-                    <span className="font-hand text-[28px] leading-none break-words" style={{ color: "var(--lt-accent)" }}>
-                      {from}
-                    </span>
-                  </div>
-                </motion.article>
-                <motion.div {...rise(at(0.3))}>
-                  <ReaderButton onClick={next}>Бас нэг зүйл</ReaderButton>
-                </motion.div>
-              </>
+              <MessagePage
+                to={to}
+                from={from}
+                text={letter.message || "Таны бичсэн захиа энд харагдана."}
+                instant={!full || !!reduce}
+                smooth={!reduce}
+                buttonDelay={at(0.3)}
+                onNext={next}
+              />
             )}
 
             {step === 3 && (
               <>
-                <ChristmasTree still={!!reduce} className={cn("h-auto", full ? "w-[150px] sm:w-[170px]" : "w-[118px]")} />
+                <ChristmasTree
+                  still={!!reduce}
+                  className={cn("h-auto shrink-0", full ? "w-[150px] sm:w-[170px] [@media(max-height:720px)]:w-[110px]" : "w-[118px]")}
+                />
                 <div
                   className={cn(
                     "mt-3 mb-4 flex font-display leading-none font-semibold tracking-tight perspective-[600px]",
-                    full ? "text-[72px] sm:text-[84px]" : "text-[60px]",
+                    full ? "text-[72px] sm:text-[84px] [@media(max-height:720px)]:mt-1 [@media(max-height:720px)]:mb-2 [@media(max-height:720px)]:text-[52px]" : "text-[60px]",
                   )}
                   style={{ color: "var(--lt-accent)", textShadow: extrude }}
                   aria-label={String(NEXT_YEAR)}
@@ -431,7 +413,7 @@ export function LetterReader({
       </motion.div>
 
       {/* bottom nav */}
-      <div className="flex items-center justify-between px-5 pb-5 text-sm tabular-nums">
+      <div className="flex shrink-0 items-center justify-between px-4 pt-1 pb-4 text-sm tabular-nums sm:px-5 sm:pb-5">
         <NavButton onClick={prev} disabled={step === 0} label="Өмнөх хэсэг">
           <ArrowLeft className="size-4" aria-hidden="true" />
         </NavButton>
@@ -455,11 +437,10 @@ function Wish({ text }: { text: string }) {
 }
 
 /**
- * Types the letter out with a blinking caret, finishing in about three seconds
- * however long it is. A tap on the text shows it all. Screen readers get the
- * whole text at once.
+ * Types the letter out, finishing in about three seconds however long it is.
+ * `finish` shows it all at once.
  */
-function Typewriter({ text, instant }: { text: string; instant: boolean }) {
+function useTypewriter(text: string, instant: boolean) {
   const [shown, setShown] = useState(instant ? Infinity : 0);
   const done = shown >= text.length;
 
@@ -470,15 +451,137 @@ function Typewriter({ text, instant }: { text: string; instant: boolean }) {
     return () => window.clearTimeout(id);
   }, [shown, done, text.length]);
 
+  return { visible: done ? text : text.slice(0, shown), done, finish: () => setShown(Infinity) };
+}
+
+/**
+ * The letter on paper. A long message scrolls inside the paper, which shrinks
+ * to fit the screen; a fade and a "scroll down" cue show there is more, and the
+ * main button keeps reading (scrolls a screenful) until the end is reached, so
+ * nobody skips to the next page without knowing the letter went on.
+ */
+function MessagePage({
+  to,
+  from,
+  text,
+  instant,
+  smooth,
+  buttonDelay,
+  onNext,
+}: {
+  to: string;
+  from: string;
+  text: string;
+  instant: boolean;
+  smooth: boolean;
+  buttonDelay: number;
+  onNext: () => void;
+}) {
+  const { visible, done, finish } = useTypewriter(text, instant);
+  const box = useRef<HTMLDivElement>(null);
+  const [atEnd, setAtEnd] = useState(true);
+  const [scrolled, setScrolled] = useState(false);
+
+  const measure = useCallback(() => {
+    const el = box.current;
+    if (el) setAtEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 8);
+  }, []);
+
+  // Re-check when the box resizes (screen, rotation) or the text grows (typing).
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  const advance = () => {
+    if (!done) finish();
+    const el = box.current;
+    if (!atEnd && el) el.scrollBy({ top: el.clientHeight * 0.8, behavior: smooth ? "smooth" : "auto" });
+    else if (done) onNext();
+  };
+
   return (
     <>
-      <span className="sr-only">{text}</span>
-      <span aria-hidden="true" onClick={() => setShown(Infinity)} className={cn(!done && "cursor-pointer")}>
-        {done ? text : text.slice(0, shown)}
-        {!done && (
-          <span className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[0.18em] animate-pulse" style={{ background: "var(--lt-accent)" }} />
-        )}
-      </span>
+      <motion.article
+        initial={{ opacity: 0, rotateX: -75, y: -10 }}
+        animate={{ opacity: 1, rotateX: 0, y: 0, rotate: -0.5 }}
+        style={{ transformOrigin: "50% 0%" }}
+        transition={{ type: "spring", stiffness: 90, damping: 14, delay: 0.1 }}
+        className="letter-paper relative flex min-h-0 w-full max-w-md flex-col rounded-md px-5 pt-5 pb-5 text-left shadow-[0_24px_48px_-20px_rgb(0_0_0/0.55)] select-text sm:px-6 sm:pt-6 sm:pb-7"
+      >
+        <span className="shrink-0 text-[13px] opacity-60">{YEAR} оны 12-р сар</span>
+        <h3 className="mt-2 shrink-0 font-serif text-[22px] font-semibold break-words sm:mt-3">{to},</h3>
+        <div className="relative mt-2 flex min-h-0 flex-col sm:mt-3">
+          <div
+            ref={box}
+            onScroll={(e) => {
+              measure();
+              if (e.currentTarget.scrollTop > 4) setScrolled(true);
+            }}
+            tabIndex={atEnd ? undefined : 0}
+            role="region"
+            aria-label="Захианы бичвэр"
+            className={cn(
+              "min-h-0 overflow-y-auto overscroll-contain rounded-sm pr-1 font-serif text-[17px] leading-[1.9em] break-words whitespace-pre-line focus-visible:ring-2 focus-visible:ring-current/40 focus-visible:outline-none",
+              !atEnd && "[mask-image:linear-gradient(to_bottom,black_calc(100%-4.5rem),transparent)]",
+            )}
+          >
+            <div>
+              <span className="sr-only">{text}</span>
+              <span aria-hidden="true" onClick={finish} className={cn(!done && "cursor-pointer")}>
+                {visible}
+                {!done && (
+                  <span
+                    className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[0.18em] animate-pulse"
+                    style={{ background: "var(--lt-accent)" }}
+                  />
+                )}
+              </span>
+            </div>
+          </div>
+          <AnimatePresence>
+            {!atEnd && !scrolled && (
+              <motion.button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                onClick={advance}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="absolute bottom-1 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full px-3 py-1 text-[13px] font-medium whitespace-nowrap shadow-sm"
+                style={{ background: "var(--lt-ink)", color: "var(--lt-paper)" }}
+              >
+                Доош гүйлгэж уншаарай
+                <ChevronDown className={cn("size-3.5", smooth && "animate-bounce")} />
+              </motion.button>
+            )}
+          </AnimatePresence>
+        </div>
+        <div className="mt-4 shrink-0 text-right sm:mt-5">
+          <span className="text-sm opacity-70">Сэтгэлээсээ,</span>
+          <br />
+          <span className="font-hand text-[28px] leading-none break-words" style={{ color: "var(--lt-accent)" }}>
+            {from}
+          </span>
+        </div>
+      </motion.article>
+      <motion.div {...rise(buttonDelay)} className="shrink-0">
+        <ReaderButton onClick={advance}>
+          {atEnd ? (
+            "Бас нэг зүйл"
+          ) : (
+            <>
+              Үргэлжлүүлэн унших <ArrowDown className="size-4" aria-hidden="true" />
+            </>
+          )}
+        </ReaderButton>
+      </motion.div>
     </>
   );
 }
@@ -507,7 +610,7 @@ function ReaderButton({
       disabled={disabled}
       className={cn(
         chunky,
-        "mt-7 inline-flex h-12 items-center gap-2 px-6 text-[15px] font-semibold [--chunk:color-mix(in_oklab,var(--lt-accent)_55%,black)] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-2 focus-visible:ring-offset-transparent focus-visible:outline-none disabled:opacity-70",
+        "mt-5 inline-flex h-12 shrink-0 items-center gap-2 px-6 sm:mt-7 text-[15px] font-semibold [--chunk:color-mix(in_oklab,var(--lt-accent)_55%,black)] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-2 focus-visible:ring-offset-transparent focus-visible:outline-none disabled:opacity-70",
       )}
       style={{ background: "var(--lt-accent)", color: "var(--lt-accent-fg)" }}
     >
