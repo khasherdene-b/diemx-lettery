@@ -79,6 +79,18 @@ export const limits: Record<TextField, number> = {
   wish: 500,
 };
 
+/**
+ * Size caps for link tokens, derived from the field limits so they never drift apart.
+ * Worst case per UTF-16 code unit in JSON: 6 bytes (control chars escape to \uXXXX);
+ * +1 KiB covers keys, quotes, theme and version.
+ */
+const MAX_JSON_BYTES =
+  Object.values(limits).reduce((sum, n) => sum + n, 0) * 6 + 1024;
+const base64Length = (bytes: number) => Math.ceil((bytes * 4) / 3);
+export const MAX_LETTER_TOKEN = base64Length(MAX_JSON_BYTES);
+const MAX_CIPHERTEXT = MAX_JSON_BYTES + 16; // + AES-GCM tag
+export const MAX_SEALED_TOKEN = base64Length(MAX_CIPHERTEXT) + 64; // + version, salt, IV, dots
+
 export function normalizeLetter(input: unknown): Letter {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new Error("Invalid letter");
@@ -112,7 +124,7 @@ export function encodeLetter(letter: Letter): string {
 export function decodeLetter(token: string): Letter {
   if (
     typeof token !== "string" ||
-    token.length > 12000 ||
+    token.length > MAX_LETTER_TOKEN ||
     !/^[\w-]+$/.test(token)
   )
     throw new Error("Invalid link");
@@ -142,7 +154,7 @@ function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
   if (
     typeof value !== "string" ||
     !value.length ||
-    value.length > 16000 ||
+    value.length > MAX_SEALED_TOKEN ||
     !/^[A-Za-z0-9_-]+$/.test(value)
   )
     throw new Error("Invalid sealed letter");
@@ -185,7 +197,7 @@ async function deriveKey(
 }
 
 export function parseSealed(token: string) {
-  if (typeof token !== "string" || token.length > 16000)
+  if (typeof token !== "string" || token.length > MAX_SEALED_TOKEN)
     throw new Error("Invalid sealed letter");
   const parts = token.split(".");
   if (parts.length !== 4 || parts[0] !== "2")
@@ -195,7 +207,7 @@ export function parseSealed(token: string) {
     salt.length !== 16 ||
     iv.length !== 12 ||
     ciphertext.length < 17 ||
-    ciphertext.length > 10000
+    ciphertext.length > MAX_CIPHERTEXT
   )
     throw new Error("Invalid sealed letter");
   return { salt, iv, ciphertext };

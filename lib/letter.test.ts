@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   decodeLetter,
+  MAX_LETTER_TOKEN,
   encodeLetter,
   initialLetter,
   limits,
@@ -28,7 +29,7 @@ describe("unprotected links (v1)", () => {
   });
 
   it("rejects bad tokens", () => {
-    for (const value of ["!@#", "a", "e30", "a".repeat(12001)])
+    for (const value of ["!@#", "a", "e30", "a".repeat(MAX_LETTER_TOKEN + 1)])
       expect(() => decodeLetter(value)).toThrow();
   });
 });
@@ -82,5 +83,25 @@ describe("sealed links (v2)", () => {
     expect(() => parseSealed("2.a.a.a")).toThrow();
     expect(() => parseSealed("3.a.a.a")).toThrow();
     await expect(sealLetter(initialLetter, "123456")).rejects.toThrow();
+  });
+});
+
+describe("max-length letters", () => {
+  const longest = {
+    ...initialLetter,
+    to: "Ө".repeat(limits.to),
+    from: "Ү".repeat(limits.from),
+    title: "Ш".repeat(limits.title),
+    message: "Шинэ онд😀\n\"".repeat(Math.ceil(limits.message / 11)).slice(0, limits.message),
+    wish: "Ж".repeat(limits.wish),
+  };
+
+  it("round-trips an unprotected link at every field's limit", () => {
+    expect(decodeLetter(encodeLetter(longest))).toEqual(normalizeLetter(longest));
+  });
+
+  it("round-trips a sealed link at every field's limit", async () => {
+    const url = new URL(await makeSealedUrl("https://example.com/", longest, pass));
+    expect(await openSealed(url.hash.slice(8), pass)).toEqual(normalizeLetter(longest));
   });
 });
