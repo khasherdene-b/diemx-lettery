@@ -27,16 +27,14 @@ export const templates: Template[] = [
     id: "gratitude",
     name: "Талархал",
     title: "Энэ жилийг минь гэрэлтүүлсэнд баярлалаа.",
-    message:
-      `Миний ${YEAR} оны нэгэн хэсэг болсонд баярлалаа. Хамт инээж, ярилцаж, заримдаа зүгээр л дэргэд минь байсан тэр өчүүхэн мөчүүд надад үнэхээр үнэ цэнэтэй байлаа.\n\nЧи хэн нэгний амьдралд ямар их утга учир өгдгөө хэзээ ч бүү мартаарай.`,
+    message: `Миний ${YEAR} оны нэгэн хэсэг болсонд баярлалаа. Хамт инээж, ярилцаж, заримдаа зүгээр л дэргэд минь байсан тэр өчүүхэн мөчүүд надад үнэхээр үнэ цэнэтэй байлаа.\n\nЧи хэн нэгний амьдралд ямар их утга учир өгдгөө хэзээ ч бүү мартаарай.`,
     wish: `${NEXT_YEAR} онд бусдад харамгүй өгдөг тэр сайхан сэтгэл чинь өөрт чинь буцаж ирэх болтугай.`,
   },
   {
     id: "newyear",
     name: "Шинэ оны мэнд",
     title: "Шинэ он, шинэ эхлэл!",
-    message:
-      `${YEAR} оныг чамтай хамт үдэж байгаадаа баяртай байна. Энэ жил бидэнд олон сургамж, инээд хөөр, сайхан мөчийг бэлэглэлээ.\n\nОдоо шинэ хуудсаа хамтдаа нээе.`,
+    message: `${YEAR} оныг чамтай хамт үдэж байгаадаа баяртай байна. Энэ жил бидэнд олон сургамж, инээд хөөр, сайхан мөчийг бэлэглэлээ.\n\nОдоо шинэ хуудсаа хамтдаа нээе.`,
     wish: "Шинэ онд эрүүл энх, аз жаргалтай байж, хүссэн бүхэн чинь биелэх болтугай!",
   },
   {
@@ -59,8 +57,7 @@ export const templates: Template[] = [
     id: "reflection",
     name: "Оны дурсамж",
     title: "Дурсамж дүүрэн нэгэн жил.",
-    message:
-      `${YEAR} он гэнэтийн мөчүүд, сургамж, шинэ эхлэлээр дүүрэн байлаа. Энэ бүхний дунд чи миний амьдралын нэг хэсэг байсанд баяртай байна.\n\nЭнэ жилийг мартагдашгүй болгосонд баярлалаа.`,
+    message: `${YEAR} он гэнэтийн мөчүүд, сургамж, шинэ эхлэлээр дүүрэн байлаа. Энэ бүхний дунд чи миний амьдралын нэг хэсэг байсанд баяртай байна.\n\nЭнэ жилийг мартагдашгүй болгосонд баярлалаа.`,
     wish: "Шинэ он чинь шинэ эхлэл, зориг хүч, сайхан дурсамжаар дүүрэн байх болтугай.",
   },
 ];
@@ -78,7 +75,7 @@ export const limits: Record<TextField, number> = {
   to: 60,
   from: 60,
   title: 150,
-  message: 5000,
+  message: 10000,
   wish: 500,
 };
 
@@ -106,12 +103,18 @@ const toBase64Url = (bytes: Uint8Array) =>
 
 export function encodeLetter(letter: Letter): string {
   return toBase64Url(
-    new TextEncoder().encode(JSON.stringify({ v: 1, ...normalizeLetter(letter) })),
+    new TextEncoder().encode(
+      JSON.stringify({ v: 1, ...normalizeLetter(letter) }),
+    ),
   );
 }
 
 export function decodeLetter(token: string): Letter {
-  if (typeof token !== "string" || token.length > 12000 || !/^[\w-]+$/.test(token))
+  if (
+    typeof token !== "string" ||
+    token.length > 12000 ||
+    !/^[\w-]+$/.test(token)
+  )
     throw new Error("Invalid link");
   const raw = atob(token.replace(/-/g, "+").replace(/_/g, "/"));
   const data = JSON.parse(
@@ -185,32 +188,55 @@ export function parseSealed(token: string) {
   if (typeof token !== "string" || token.length > 16000)
     throw new Error("Invalid sealed letter");
   const parts = token.split(".");
-  if (parts.length !== 4 || parts[0] !== "2") throw new Error("Unsupported sealed letter");
+  if (parts.length !== 4 || parts[0] !== "2")
+    throw new Error("Unsupported sealed letter");
   const [salt, iv, ciphertext] = parts.slice(1).map(fromBase64Url);
-  if (salt.length !== 16 || iv.length !== 12 || ciphertext.length < 17 || ciphertext.length > 10000)
+  if (
+    salt.length !== 16 ||
+    iv.length !== 12 ||
+    ciphertext.length < 17 ||
+    ciphertext.length > 10000
+  )
     throw new Error("Invalid sealed letter");
   return { salt, iv, ciphertext };
 }
 
 export const MIN_PASSWORD = 12;
 
-export async function sealLetter(letter: Letter, password: string): Promise<string> {
-  if (typeof password !== "string" || password.length < MIN_PASSWORD || password.length > 256)
+export async function sealLetter(
+  letter: Letter,
+  password: string,
+): Promise<string> {
+  if (
+    typeof password !== "string" ||
+    password.length < MIN_PASSWORD ||
+    password.length > 256
+  )
     throw new Error(`Use a passphrase of at least ${MIN_PASSWORD} characters.`);
   const crypto = webCrypto();
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(password, salt, "encrypt");
-  const plain = new TextEncoder().encode(JSON.stringify(normalizeLetter(letter)));
+  const plain = new TextEncoder().encode(
+    JSON.stringify(normalizeLetter(letter)),
+  );
   const encrypted = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: aad, tagLength: 128 },
     key,
     plain,
   );
-  return ["2", toBase64Url(salt), toBase64Url(iv), toBase64Url(new Uint8Array(encrypted))].join(".");
+  return [
+    "2",
+    toBase64Url(salt),
+    toBase64Url(iv),
+    toBase64Url(new Uint8Array(encrypted)),
+  ].join(".");
 }
 
-export async function openSealed(token: string, password: string): Promise<Letter> {
+export async function openSealed(
+  token: string,
+  password: string,
+): Promise<Letter> {
   const { salt, iv, ciphertext } = parseSealed(token);
   const key = await deriveKey(password, salt, "decrypt");
   const plain = await webCrypto().subtle.decrypt(
@@ -218,7 +244,9 @@ export async function openSealed(token: string, password: string): Promise<Lette
     key,
     ciphertext,
   );
-  return normalizeLetter(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plain)));
+  return normalizeLetter(
+    JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plain)),
+  );
 }
 
 export async function makeSealedUrl(
