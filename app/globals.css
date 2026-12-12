@@ -201,6 +201,21 @@
   .fx-glow { animation: fx-glow 2.4s ease-in-out infinite; }
 }
 
+/* Long links: keep the landing page hidden until the letter takes over (see layout). */
+.is-link .compose-root { display: none; }
+.is-link .link-loading { display: block; }
+
+/* Hero entrance in CSS, so it plays on first paint without waiting for JavaScript. */
+@layer components {
+  .hero-line { animation: hero-line 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0s) both; }
+  .hero-pop { transform-origin: bottom left; animation: hero-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.05s both; }
+  .hero-rise { animation: hero-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0.35s) both; }
+}
+@keyframes hero-line { from { transform: translateY(115%); } }
+@keyframes hero-pop { from { opacity: 0; transform: scale(0.6) rotate(-12deg); } }
+/* Moves only: the paragraph is the page's largest paint, and must be visible from the first frame. */
+@keyframes hero-rise { from { transform: translateY(16px); } }
+
 @keyframes bg-drift {
   0% { background-position: 0 0, 0 0%; }
   100% { background-position: 0 0, 0 100%; }

@@ -1,20 +1,38 @@
 "use client";
 
 import { AnimatePresence, MotionConfig, motion, useAnimate } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Editor, type ShareResult } from "@/components/letterly/editor";
 import { Hero, SiteFooter, SiteHeader } from "@/components/letterly/landing";
-import { LetterReader } from "@/components/letterly/letter-reader";
 import { Logo } from "@/components/letterly/logo";
-import { ShareDialog } from "@/components/letterly/share-dialog";
 import { Snowfall } from "@/components/letterly/snowfall";
 import { chunky } from "@/components/letterly/styles";
 import { LetterNotFound, fetchStoredToken } from "@/lib/short-link";
 import { cn } from "@/lib/utils";
-import { UnlockScreen } from "@/components/letterly/unlock-screen";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+
+// Loaded only when needed, so the landing page ships and runs less JavaScript.
+const LetterReader = dynamic(() => import("@/components/letterly/letter-reader").then((m) => m.LetterReader), { ssr: false });
+const ShareDialog = dynamic(() => import("@/components/letterly/share-dialog").then((m) => m.ShareDialog), { ssr: false });
+const UnlockScreen = dynamic(() => import("@/components/letterly/unlock-screen").then((m) => m.UnlockScreen), { ssr: false });
+const PreviewDialog = dynamic(() => import("@/components/letterly/preview-dialog").then((m) => m.PreviewDialog), { ssr: false });
+
+const LINK_HASH = /^#(letter|sealed)=/;
+
+/** True on wide screens only; false during SSR and hydration. */
+function useWide() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia("(min-width: 1024px)");
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia("(min-width: 1024px)").matches,
+    () => false,
+  );
+}
 import {
   decodeLetter,
   initialLetter,
@@ -94,7 +112,8 @@ async function routeFromShortLink(id: string): Promise<Route> {
 }
 
 export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
-  const [route, setRoute] = useState<Route>({ kind: "loading" });
+  // The landing page renders on the server; links resolve on the client (see the head script in layout).
+  const [route, setRoute] = useState<Route>(shortId ? { kind: "loading" } : { kind: "compose" });
   const [letter, setLetter] = useState<Letter>(initialLetter);
   const [selectedTemplate, setSelectedTemplate] = useState<string | null>(templates[0].id);
   const [saveDraft, setSaveDraft] = useState(false);
@@ -102,6 +121,21 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
   const [follow, setFollow] = useState<Follow>(null);
   const [preview, setPreview] = useState<Letter | null>(null);
   const [share, setShare] = useState<ShareResult | null>(null);
+  const [shareMounted, setShareMounted] = useState(false);
+  const [previewMounted, setPreviewMounted] = useState(false);
+  const wide = useWide();
+
+  // A long link's landing page was hidden before paint; show the page once its route is known.
+  useLayoutEffect(() => {
+    if (route.kind !== "compose" || !LINK_HASH.test(window.location.hash))
+      document.documentElement.classList.remove("is-link");
+  }, [route.kind]);
+  useEffect(() => {
+    if (share) setShareMounted(true);
+  }, [share]);
+  useEffect(() => {
+    if (preview) setPreviewMounted(true);
+  }, [preview]);
   const [savedPoint, setSavedPoint] = useState<Letter>(initialLetter);
   const loaded = useRef(false);
 
@@ -189,7 +223,7 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={route.kind}
           initial={{ opacity: 0 }}
@@ -198,6 +232,11 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
           transition={{ duration: 0.25 }}
         >
           {route.kind === "loading" && <Loading />}
+          {route.kind === "compose" && (
+            <div className="link-loading hidden">
+              <Loading />
+            </div>
+          )}
 
           {route.kind === "invalid" && <Invalid reason={route.reason} onCreate={create} />}
 
@@ -215,7 +254,7 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
           {route.kind === "letter" && <Recipient letter={route.letter} onCreate={create} />}
 
           {route.kind === "compose" && (
-            <div className="relative">
+            <div className="compose-root relative">
               <SiteHeader />
               <main>
                 <Hero onDemo={() => setPreview(demoLetter)} />
@@ -247,7 +286,7 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
                     />
                     <aside aria-label="Урьдчилсан харагдац" className="hidden lg:sticky lg:top-6 lg:block">
                       <p className="mb-3 text-[15px] font-medium">Хүлээн авагч ингэж харна</p>
-                      <PreviewFrame letter={letter} follow={follow} />
+                      {wide ? <PreviewFrame letter={letter} follow={follow} /> : <div className="h-[652px]" />}
                       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                         Сум дээр дарж эсвэл хажуу тийш гулсуулж хуудас эргүүлнэ.
                       </p>
@@ -261,25 +300,19 @@ export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
         </motion.div>
       </AnimatePresence>
 
-      <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
-        <DialogContent
-          showCloseButton={false}
-          className="max-h-[96dvh] overflow-y-auto overscroll-contain border-0 bg-transparent p-0 shadow-none sm:max-w-md"
-        >
-          <DialogTitle className="sr-only">Урьдчилсан харагдац</DialogTitle>
-          {preview && <LetterReader letter={preview} variant="full" keyboard onClose={() => setPreview(null)} />}
-        </DialogContent>
-      </Dialog>
+      {previewMounted && <PreviewDialog letter={preview} onClose={() => setPreview(null)} />}
 
-      <ShareDialog
-        open={!!share}
-        onOpenChange={(open) => !open && setShare(null)}
-        url={share?.url ?? ""}
-        short={share?.short ?? true}
-        isProtected={share?.isProtected ?? true}
-        recipient={letter.to}
-        themeId={letter.theme}
-      />
+      {shareMounted && (
+        <ShareDialog
+          open={!!share}
+          onOpenChange={(open) => !open && setShare(null)}
+          url={share?.url ?? ""}
+          short={share?.short ?? true}
+          isProtected={share?.isProtected ?? true}
+          recipient={letter.to}
+          themeId={letter.theme}
+        />
+      )}
     </MotionConfig>
   );
 }

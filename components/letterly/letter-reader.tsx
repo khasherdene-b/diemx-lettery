@@ -282,7 +282,7 @@ export function LetterReader({
                   onPointerCancel={endHold}
                   onContextMenu={(e) => e.preventDefault()}
                   disabled={opening}
-                  aria-label="Дугтуйг нээх"
+                  aria-label="Шинэ оны захиа: дугтуйг нээх"
                   className="mt-6 mb-2 -rotate-2 touch-none rounded-xl select-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-current focus-visible:outline-none"
                   whileHover={opening ? undefined : { scale: 1.03, rotate: 0 }}
                   whileTap={{ scale: 0.97 }}

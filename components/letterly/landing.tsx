@@ -77,14 +77,9 @@ function RotatingWord() {
 function Line({ children, delay }: { children: React.ReactNode; delay: number }) {
   return (
     <span className="-my-2 block overflow-hidden py-2">
-      <motion.span
-        className="block"
-        initial={{ y: "115%" }}
-        animate={{ y: 0 }}
-        transition={{ duration: 0.8, ease, delay }}
-      >
+      <span className="hero-line block" style={{ "--delay": `${delay}s` } as React.CSSProperties}>
         {children}
-      </motion.span>
+      </span>
     </span>
   );
 }
@@ -121,14 +116,9 @@ export function Hero({ onDemo }: { onDemo: () => void }) {
           <h1 className="font-display text-[clamp(26px,8.6vw,36px)] leading-[1.1] font-extrabold tracking-[-0.025em] whitespace-nowrap sm:text-[54px] lg:text-[62px]">
             <span className="sr-only">Хайртай хүндээ хэлж амжаагүй үгээ захиа болго</span>
             <span aria-hidden="true">
-              <motion.span
-                className="mb-3 block origin-bottom-left sm:mb-4"
-                initial={{ opacity: 0, scale: 0.6, rotate: -12 }}
-                animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.05 }}
-              >
+              <span className="hero-pop mb-3 block sm:mb-4">
                 <RotatingWord />
-              </motion.span>
+              </span>
               {/* Phones get a shorter middle line */}
               <span className="sm:hidden">
                 <Line delay={0.15}>хэлж амжаагүй</Line>
@@ -141,11 +131,7 @@ export function Hero({ onDemo }: { onDemo: () => void }) {
             </span>
           </h1>
 
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease, delay: 0.5 }}
-          >
+          <div className="hero-rise">
             <p className="mt-7 max-w-[48ch] text-lg leading-relaxed text-night-fg">
               Хэлэх гэсэн үгээ шинэ жилийн захиа болгоорой. Ганц холбоосоор илгээхэд л болно.
             </p>
@@ -173,7 +159,7 @@ export function Hero({ onDemo }: { onDemo: () => void }) {
               <li>Нууц үгээр шифрлэгдэж, зөвхөн хүлээн авагч уншина.</li>
             </ul>
             <Countdown className="mt-7 text-[15px] text-night-fg" />
-          </motion.div>
+          </div>
         </div>
 
         <CardStack onOpen={onDemo} />
@@ -227,12 +213,9 @@ function CardStack({ onOpen }: { onOpen: () => void }) {
           </motion.div>
         ))}
 
-        <motion.button
-          type="button"
-          onClick={onOpen}
+        <motion.div
           data-letter-theme="midnight"
-          aria-label="Жишээ захиа нээх"
-          className="letter-bg-live group absolute inset-0 isolate flex flex-col items-center overflow-hidden rounded-[26px] px-6 pt-8 pb-6 text-center shadow-[0_40px_80px_-30px_rgb(0_0_0/0.85)] ring-1 ring-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+          className="letter-bg-live group absolute inset-0 isolate flex cursor-pointer flex-col items-center overflow-hidden rounded-[26px] px-6 pt-8 pb-6 text-center shadow-[0_40px_80px_-30px_rgb(0_0_0/0.85)] ring-1 ring-white/15 has-focus-visible:ring-2 has-focus-visible:ring-white"
           initial={{ opacity: 0, y: 60, rotateX: 30 }}
           animate={{ opacity: 1, y: 0, rotateX: 0 }}
           transition={{ type: "spring", stiffness: 80, damping: 14, delay: 0.15 }}
@@ -241,11 +224,12 @@ function CardStack({ onOpen }: { onOpen: () => void }) {
           style={{ translateZ: 30 }}
         >
           <ThemeScene theme="midnight" />
-          <span className="text-[13px] font-medium" style={{ color: "var(--lt-accent)" }}>
+          <span aria-hidden="true" className="text-[13px] font-medium" style={{ color: "var(--lt-accent)" }}>
             Чамд захиа ирлээ
           </span>
           <ChristmasTree still={!!reduce} className="mt-4 w-[112px] sm:w-[126px]" />
           <span
+            aria-hidden="true"
             className="mt-3 flex font-display text-[54px] leading-none font-semibold perspective-[600px] sm:text-[60px]"
             style={{ color: "var(--lt-accent)", textShadow: extrude }}
           >
@@ -264,14 +248,19 @@ function CardStack({ onOpen }: { onOpen: () => void }) {
                 </motion.span>
               ))}
           </span>
-          <span className="mt-4 font-serif text-[21px] leading-tight text-letter-fg">Шинэ оны мэнд хүргэе!</span>
-          <span
-            className="mt-auto inline-flex h-10 items-center rounded-full px-5 text-sm font-semibold transition-[filter] group-hover:brightness-110"
+          <span aria-hidden="true" className="mt-4 font-serif text-[21px] leading-tight text-letter-fg">
+            Шинэ оны мэнд хүргэе!
+          </span>
+          {/* The whole card is clickable through this button's ::after, which covers it. */}
+          <button
+            type="button"
+            onClick={onOpen}
+            className="mt-auto inline-flex h-10 items-center rounded-full px-5 text-sm font-semibold transition-[filter] outline-none group-hover:brightness-110 after:absolute after:inset-0 after:rounded-[26px] after:content-['']"
             style={{ background: "var(--lt-accent)", color: "var(--lt-accent-fg)" }}
           >
             Жишээ захиа нээх
-          </span>
-        </motion.button>
+          </button>
+        </motion.div>
       </motion.div>
     </div>
   );

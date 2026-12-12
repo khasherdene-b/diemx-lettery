@@ -169,7 +169,8 @@ export function getStore(): Store {
   }
   if (process.env.VERCEL)
     throw new StoreUnavailable("Short links on Vercel need a database: connect Neon so DATABASE_URL is set.");
-  return (cached = fileStore(path.resolve(process.env.LETTERS_DATA_DIR ?? ".data/letters")));
+  // Runtime data, not code: keep the build from tracing (and bundling) the whole project.
+  return (cached = fileStore(path.resolve(/*turbopackIgnore: true*/ process.env.LETTERS_DATA_DIR ?? ".data/letters")));
 }
 
 /** For tests. */

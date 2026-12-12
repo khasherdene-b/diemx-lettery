@@ -1,4 +1,8 @@
-import confetti from "canvas-confetti";
+import type confettiType from "canvas-confetti";
+
+/** canvas-confetti loads on first use, not with the page. */
+let lib: Promise<typeof confettiType> | null = null;
+const load = () => (lib ??= import("canvas-confetti").then((m) => m.default));
 
 const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
@@ -16,17 +20,22 @@ export function burst(colors: string[]) {
     colors,
     zIndex: 100,
     disableForReducedMotion: true,
-  } satisfies confetti.Options;
-  confetti({ ...base, particleCount: 70, angle: 60, origin: { x: 0.1, y: 0.75 } });
-  confetti({ ...base, particleCount: 70, angle: 120, origin: { x: 0.9, y: 0.75 } });
-  confetti({ ...base, particleCount: 28, spread: 140, shapes: ["star"], scalar: 1.3, origin: { x: 0.5, y: 0.45 } });
+  } satisfies confettiType.Options;
+  load().then((confetti) => {
+    confetti({ ...base, particleCount: 70, angle: 60, origin: { x: 0.1, y: 0.75 } });
+    confetti({ ...base, particleCount: 70, angle: 120, origin: { x: 0.9, y: 0.75 } });
+    confetti({ ...base, particleCount: 28, spread: 140, shapes: ["star"], scalar: 1.3, origin: { x: 0.5, y: 0.45 } });
+  });
 }
 
 /** Short fireworks show across the top of the screen. Returns a cleanup. */
 export function fireworks(colors: string[], duration = 2400): () => void {
   if (prefersReducedMotion()) return () => {};
   const end = Date.now() + duration;
+  let confetti: typeof confettiType | null = null;
+  load().then((c) => (confetti = c));
   const id = window.setInterval(() => {
+    if (!confetti) return;
     if (Date.now() > end) {
       window.clearInterval(id);
       return;
