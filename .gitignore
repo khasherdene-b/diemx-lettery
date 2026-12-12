@@ -5,3 +5,5 @@ out/
 .DS_Store
 next-env.d.ts
 *.tsbuildinfo
+# local short-link store (dev)
+.data/

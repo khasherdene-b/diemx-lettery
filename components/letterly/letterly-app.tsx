@@ -10,6 +10,7 @@ import { Logo } from "@/components/letterly/logo";
 import { ShareDialog } from "@/components/letterly/share-dialog";
 import { Snowfall } from "@/components/letterly/snowfall";
 import { chunky } from "@/components/letterly/styles";
+import { LetterNotFound, fetchStoredToken } from "@/lib/short-link";
 import { cn } from "@/lib/utils";
 import { UnlockScreen } from "@/components/letterly/unlock-screen";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import {
   decodeLetter,
   initialLetter,
   normalizeLetter,
+  openWithKey,
   parseSealed,
   templates,
   type Letter,
@@ -30,7 +32,7 @@ type Route =
   | { kind: "compose" }
   | { kind: "letter"; letter: Letter }
   | { kind: "sealed"; token: string }
-  | { kind: "invalid" };
+  | { kind: "invalid"; reason?: "gone" | "offline" };
 
 const DRAFT_KEY = "letterly-draft-v2";
 const LEGACY_DRAFT_KEY = "letterly-draft-v1";
@@ -72,7 +74,26 @@ function routeFromHash(hash: string): Route {
 const sameText = (a: Letter, b: Letter) =>
   a.to === b.to && a.from === b.from && a.title === b.title && a.message === b.message && a.wish === b.wish;
 
-export function LetterlyApp() {
+/** Short link: fetch the stored (still encrypted) letter, then open it like a long link. */
+async function routeFromShortLink(id: string): Promise<Route> {
+  let token: string;
+  try {
+    token = await fetchStoredToken(id);
+  } catch (e) {
+    return { kind: "invalid", reason: e instanceof LetterNotFound ? "gone" : "offline" };
+  }
+  try {
+    if (token.startsWith("2.")) {
+      parseSealed(token);
+      return { kind: "sealed", token };
+    }
+    return { kind: "letter", letter: await openWithKey(token, window.location.hash.slice(1)) };
+  } catch {
+    return { kind: "invalid" };
+  }
+}
+
+export function LetterlyApp({ shortId }: { shortId?: string } = {}) {
   const [route, setRoute] = useState<Route>({ kind: "loading" });
   const [letter, setLetter] = useState<Letter>(initialLetter);
   const [selectedTemplate, setSelectedTemplate] = useState<string | null>(templates[0].id);
@@ -97,12 +118,19 @@ export function LetterlyApp() {
     } catch {
       setStorageOK(false);
     }
+    loaded.current = true;
+    if (shortId) {
+      let live = true;
+      routeFromShortLink(shortId).then((next) => live && setRoute(next));
+      return () => {
+        live = false;
+      };
+    }
     const sync = () => setRoute(routeFromHash(window.location.hash));
     sync();
-    loaded.current = true;
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
-  }, []);
+  }, [shortId]);
 
   // Persist (or clear) the draft only while composing.
   useEffect(() => {
@@ -150,6 +178,10 @@ export function LetterlyApp() {
   };
 
   const create = () => {
+    if (shortId) {
+      window.location.assign("/");
+      return;
+    }
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
     setRoute({ kind: "compose" });
     window.scrollTo({ top: 0 });
@@ -167,7 +199,7 @@ export function LetterlyApp() {
         >
           {route.kind === "loading" && <Loading />}
 
-          {route.kind === "invalid" && <Invalid onCreate={create} />}
+          {route.kind === "invalid" && <Invalid reason={route.reason} onCreate={create} />}
 
           {route.kind === "sealed" && (
             <UnlockScreen
@@ -175,7 +207,7 @@ export function LetterlyApp() {
               onCreate={create}
               onUnlock={(opened) => {
                 // Ignore if the reader navigated away while it was opening.
-                if (window.location.hash === "#sealed=" + route.token) setRoute({ kind: "letter", letter: opened });
+                if (shortId || window.location.hash === "#sealed=" + route.token) setRoute({ kind: "letter", letter: opened });
               }}
             />
           )}
@@ -193,7 +225,7 @@ export function LetterlyApp() {
                       Захиагаа бичье
                     </h2>
                     <p className="mt-3 text-lg leading-relaxed text-muted-foreground">
-                      Захиа тань шифрлэгдээд зөвхөн холбоос дотор хадгалагдана. Бид үүнийг харах боломжгүй.
+                      Захиа тань таны төхөөрөмж дээр шифрлэгдэнэ. Бид зөвхөн шифрлэгдсэн хувилбарыг хадгалдаг тул уншиж чадахгүй.
                     </p>
                   </div>
 
@@ -243,6 +275,7 @@ export function LetterlyApp() {
         open={!!share}
         onOpenChange={(open) => !open && setShare(null)}
         url={share?.url ?? ""}
+        short={share?.short ?? true}
         isProtected={share?.isProtected ?? true}
         recipient={letter.to}
         themeId={letter.theme}
@@ -307,7 +340,13 @@ function Loading() {
   );
 }
 
-function Invalid({ onCreate }: { onCreate: () => void }) {
+const invalidText = {
+  gone: "Ийм захиа олдсонгүй. Холбоосын хугацаа дууссан эсвэл буруу хуулагдсан байж магадгүй.",
+  offline: "Захиаг ачаалж чадсангүй. Интернэт холболтоо шалгаад хуудсаа дахин ачаална уу.",
+  broken: "Холбоос бүрэн хуулагдаагүй эсвэл гэмтсэн байна. Илгээгчээс холбоосыг дахин авч, бүтнээр нь хуулж нээнэ үү.",
+};
+
+function Invalid({ reason, onCreate }: { reason?: "gone" | "offline"; onCreate: () => void }) {
   return (
     <main className="flex min-h-dvh flex-col bg-night text-white">
       <header className="mx-auto flex h-16 w-full max-w-5xl items-center px-5">
@@ -316,7 +355,7 @@ function Invalid({ onCreate }: { onCreate: () => void }) {
       <div className="mx-auto flex max-w-md flex-1 flex-col justify-center px-5 pb-24">
         <h1 className="font-display text-[28px] leading-tight font-semibold">Захиа нээгдсэнгүй</h1>
         <p className="mt-4 text-base leading-relaxed text-night-fg">
-          Холбоос бүрэн хуулагдаагүй эсвэл гэмтсэн байна. Илгээгчээс холбоосыг дахин авч, бүтнээр нь хуулж нээнэ үү.
+          {invalidText[reason ?? "broken"]}
         </p>
         <Button onClick={onCreate} size="lg" className={cn(chunky, "mt-8 h-12 self-start px-7 text-base font-semibold hover:bg-[#ff9d3a]")}>
           Өөрөө захиа бичих

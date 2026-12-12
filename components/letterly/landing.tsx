@@ -169,7 +169,7 @@ export function Hero({ onDemo }: { onDemo: () => void }) {
             </div>
             <ul className="mt-10 grid max-w-md gap-1.5 text-[15px] text-night-fg">
               <li>Бүртгүүлэх шаардлагагүй.</li>
-              <li>Захиа манай серверт хадгалагдахгүй.</li>
+              <li>Захиа таны төхөөрөмж дээр шифрлэгддэг тул бид уншиж чадахгүй.</li>
               <li>Нууц үгээр шифрлэгдэж, зөвхөн хүлээн авагч уншина.</li>
             </ul>
             <Countdown className="mt-7 text-[15px] text-night-fg" />

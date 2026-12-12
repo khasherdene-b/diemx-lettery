@@ -271,3 +271,71 @@ export async function makeSealedUrl(
   url.hash = "sealed=" + (await sealLetter(letter, password));
   return url.href;
 }
+
+export function sealedUrlFromToken(location: string, token: string): string {
+  const url = new URL(location);
+  url.search = "";
+  url.hash = "sealed=" + token;
+  return url.href;
+}
+
+/* ── V3: key-sealed, for short links. A random AES-128 key travels only in the
+   URL fragment (never sent to a server); the server stores just "3.<iv>.<ciphertext>". ── */
+
+const keyedAad = new TextEncoder().encode("letterly:keyed:v3");
+
+async function importRawKey(raw: Uint8Array<ArrayBuffer>, usage: KeyUsage): Promise<CryptoKey> {
+  if (raw.length !== 16) throw new Error("Invalid key");
+  return webCrypto().subtle.importKey("raw", raw, "AES-GCM", false, [usage]);
+}
+
+export async function sealWithKey(letter: Letter): Promise<{ token: string; key: string }> {
+  const crypto = webCrypto();
+  const raw = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: keyedAad, tagLength: 128 },
+    await importRawKey(raw, "encrypt"),
+    new TextEncoder().encode(JSON.stringify(normalizeLetter(letter))),
+  );
+  return {
+    token: ["3", toBase64Url(iv), toBase64Url(new Uint8Array(encrypted))].join("."),
+    key: toBase64Url(raw),
+  };
+}
+
+export function parseKeyed(token: string) {
+  if (typeof token !== "string" || token.length > MAX_SEALED_TOKEN)
+    throw new Error("Invalid keyed letter");
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts[0] !== "3")
+    throw new Error("Unsupported keyed letter");
+  const [iv, ciphertext] = parts.slice(1).map(fromBase64Url);
+  if (iv.length !== 12 || ciphertext.length < 17 || ciphertext.length > MAX_CIPHERTEXT)
+    throw new Error("Invalid keyed letter");
+  return { iv, ciphertext };
+}
+
+export async function openWithKey(token: string, key: string): Promise<Letter> {
+  const { iv, ciphertext } = parseKeyed(token);
+  const plain = await webCrypto().subtle.decrypt(
+    { name: "AES-GCM", iv, additionalData: keyedAad, tagLength: 128 },
+    await importRawKey(fromBase64Url(key), "decrypt"),
+    ciphertext,
+  );
+  return normalizeLetter(
+    JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plain)),
+  );
+}
+
+/** What a short link may store: a password-sealed (v2) or key-sealed (v3) token. */
+export function isStorableToken(token: unknown): token is string {
+  if (typeof token !== "string") return false;
+  try {
+    if (token.startsWith("2.")) parseSealed(token);
+    else parseKeyed(token);
+    return true;
+  } catch {
+    return false;
+  }
+}

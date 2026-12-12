@@ -13,19 +13,23 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   MIN_PASSWORD,
   limits,
-  makeSealedUrl,
   makeShareUrl,
+  sealLetter,
+  sealedUrlFromToken,
   templates,
   type Letter,
   type Template,
   type TextField,
 } from "@/lib/letter";
+import { shortLinkForOpen, shortLinkForSealed } from "@/lib/short-link";
 import { generatePassphrase, passwordStrength, strengthLabels } from "@/lib/passphrase";
 import { cn } from "@/lib/utils";
 
 export interface ShareResult {
   url: string;
   isProtected: boolean;
+  /** False when the short-link service was unreachable and the long link is given instead. */
+  short: boolean;
 }
 
 interface EditorProps {
@@ -93,12 +97,20 @@ export function Editor({
     setBusy(true);
     setError("");
     try {
-      const url = isProtected
-        ? await makeSealedUrl(window.location.href, letter, password)
-        : makeShareUrl(window.location.href, letter);
+      const origin = window.location.origin;
+      const sealed = isProtected ? await sealLetter(letter, password) : null;
+      let url: string;
+      let short = true;
+      try {
+        url = sealed ? await shortLinkForSealed(origin, sealed) : await shortLinkForOpen(origin, letter);
+      } catch {
+        // Short links need the server; the long link always works on its own.
+        short = false;
+        url = sealed ? sealedUrlFromToken(window.location.href, sealed) : makeShareUrl(window.location.href, letter);
+      }
       setPassword("");
       setShowPassword(false);
-      onShared({ url, isProtected });
+      onShared({ url, isProtected, short });
     } catch {
       setError(
         !globalThis.crypto?.subtle

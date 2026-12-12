@@ -16,12 +16,14 @@ interface ShareDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   url: string;
+  /** False: the short-link service was down, so this is the long link. */
+  short: boolean;
   isProtected: boolean;
   recipient: string;
   themeId: ThemeId;
 }
 
-export function ShareDialog({ open, onOpenChange, url, isProtected, recipient, themeId }: ShareDialogProps) {
+export function ShareDialog({ open, onOpenChange, url, short, isProtected, recipient, themeId }: ShareDialogProps) {
   const [copied, setCopied] = useState(false);
   const [canShare, setCanShare] = useState(false);
 
@@ -92,6 +94,12 @@ export function ShareDialog({ open, onOpenChange, url, isProtected, recipient, t
               {copied ? "Хуулсан" : "Хуулах"}
             </Button>
           </div>
+          {!short && (
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              Богино холбоос үүсгэж чадсангүй, тиймээс урт холбоос өглөө. Instagram, SMS зэрэг нь урт холбоосыг тасалж болзошгүй тул
+              имэйл эсвэл Messenger-ээр илгээх нь найдвартай.
+            </p>
+          )}
         </div>
 
         <div className="flex gap-2 border-t border-border bg-secondary/50 px-6 py-4 sm:px-7">
